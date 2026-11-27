@@ -10,9 +10,12 @@ import pandas as pd
 import random
 import string
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 import logging
 import streamlit as st
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from utils.mongodb_realtime import get_database_name
 import argparse
 
 # Setup logging
@@ -79,7 +82,7 @@ def load_codes_to_mongodb(csv_file, connection_string):
         
         # Connect to MongoDB
         client = MongoClient(connection_string, server_api=ServerApi('1'))
-        db = client.physiobot_realtime
+        db = client[get_database_name()]
         collection = db.valid_identifiers
         
         # Prepare documents
@@ -88,7 +91,7 @@ def load_codes_to_mongodb(csv_file, connection_string):
             documents.append({
                 "identifier": row['identifier'],
                 "is_active": True,
-                "created_at": datetime.utcnow(),
+                "created_at": datetime.now(timezone.utc),
                 "test_code": True,
                 "description": row.get('description', 'Test code')
             })

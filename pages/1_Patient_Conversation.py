@@ -74,7 +74,6 @@ def save_patient_conversation(result: dict) -> bool:
 
     st.session_state["session_id"] = session_id
     st.session_state["p_conversation_finished"] = True
-    st.session_state["part_1_done"] = True
     # The supervisor page reads the patient conversation from here.
     st.session_state["p_chat_history"] = [
         {"role": s["speaker"], "content": s["text"]} for s in segments

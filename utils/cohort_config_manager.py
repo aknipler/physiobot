@@ -24,7 +24,7 @@ class CohortConfigManager:
         if _config_manager is None:
             _config_manager = ConfigManager()
         self.config_manager = _config_manager
-        self.database_name = self.config_manager.get_setting('database_settings.database_name', 'physiobot-realtime')
+        self.database_name = self.config_manager.get_setting('database_settings.database_name', '2027-physiobot')
     
     def get_cohort_config(self, cohort_id: str) -> Dict[str, Any]:
         """
@@ -38,7 +38,7 @@ class CohortConfigManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.database_name)
+            db = client[self.database_name]
             cohorts_collection = db.cohorts
             
             cohort = cohorts_collection.find_one({"cohort_id": cohort_id})
@@ -75,7 +75,7 @@ class CohortConfigManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.database_name)
+            db = client[self.database_name]
             cohorts_collection = db.cohorts
             
             result = cohorts_collection.update_one(
@@ -115,7 +115,7 @@ class CohortConfigManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.database_name)
+            db = client[self.database_name]
             cohorts_collection = db.cohorts
             
             # Ensure required fields
@@ -157,12 +157,13 @@ class CohortConfigManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.database_name)
+            db = client[self.database_name]
             cohorts_collection = db.cohorts
             
             cohorts = list(cohorts_collection.find(
                 {"is_active": True},
-                {"_id": 0, "cohort_id": 1, "cohort_name": 1, "academic_year": 1, "semester": 1}
+                {"_id": 0, "cohort_id": 1, "cohort_name": 1, "academic_year": 1, "semester": 1,
+                 "created_at": 1, "instructor_emails": 1, "is_active": 1}
             ))
             
             return cohorts
@@ -186,7 +187,7 @@ class CohortConfigManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.database_name)
+            db = client[self.database_name]
             cohorts_collection = db.cohorts
             
             result = cohorts_collection.update_one(
@@ -235,7 +236,6 @@ class CohortConfigManager:
         """Get default settings for new cohorts."""
         return {
             'audio_settings': self.config_manager.get_audio_settings(),
-            'conversation_settings': self.config_manager.get_conversation_settings(),
             'assignment_settings': {
                 'patient_prompt_override': None,
                 'supervisor_prompt_override': None,

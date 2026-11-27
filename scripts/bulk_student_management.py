@@ -1,5 +1,5 @@
 """
-Bulk student management for physiobot-realtime system.
+Bulk student management for PhysioBot system.
 Handles loading, transferring, and managing students across cohorts.
 """
 
@@ -101,7 +101,7 @@ class BulkStudentManager:
             
             # Process students
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.db_name)
+            db = client[self.db_name]
             
             documents = []
             for index, row in df.iterrows():
@@ -185,7 +185,7 @@ class BulkStudentManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.db_name)
+            db = client[self.db_name]
             
             # Build query
             query = {"cohort_id": from_cohort, "is_active": True}
@@ -226,7 +226,7 @@ class BulkStudentManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.db_name)
+            db = client[self.db_name]
             
             # Get students
             students = list(db.valid_identifiers.find(
@@ -271,7 +271,7 @@ class BulkStudentManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.db_name)
+            db = client[self.db_name]
             
             # Count active students
             active_students = db.valid_identifiers.count_documents({
@@ -319,7 +319,7 @@ class BulkStudentManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.db_name)
+            db = client[self.db_name]
             
             result = db.valid_identifiers.update_many(
                 {"cohort_id": cohort_id},
@@ -345,7 +345,7 @@ def main():
     """Main function for command-line usage."""
     import argparse
     
-    parser = argparse.ArgumentParser(description="Bulk student management for physiobot-realtime")
+    parser = argparse.ArgumentParser(description="Bulk student management for PhysioBot")
     parser.add_argument("action", choices=["load", "transfer", "export", "summary"], help="Action to perform")
     parser.add_argument("--csv", help="CSV file path for load/export operations")
     parser.add_argument("--cohort", required=True, help="Cohort ID")

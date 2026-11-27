@@ -30,7 +30,7 @@ def get_config_manager(config_path: str = "config.yaml") -> 'ConfigManager':
     return _config_manager_instance
 
 class ConfigManager:
-    """Configuration manager for physiobot-realtime application."""
+    """Configuration manager for PhysioBot application."""
     
     _instance = None
     _initialized = False
@@ -94,14 +94,6 @@ class ConfigManager:
         """Get audio configuration settings."""
         return self.config.get('audio_settings', {})
     
-    def get_conversation_settings(self) -> Dict[str, Any]:
-        """Get conversation configuration settings."""
-        return self.config.get('conversation_settings', {})
-    
-    def get_ui_settings(self) -> Dict[str, Any]:
-        """Get UI configuration settings."""
-        return self.config.get('ui_settings', {})
-    
     def get_database_settings(self) -> Dict[str, Any]:
         """Get database configuration settings."""
         return self.config.get('database_settings', {})
@@ -109,10 +101,6 @@ class ConfigManager:
     def get_openai_realtime_settings(self) -> Dict[str, Any]:
         """Get OpenAI Realtime API configuration settings."""
         return self.config.get('openai_realtime', {})
-    
-    def get_cohort_settings(self) -> Dict[str, Any]:
-        """Get cohort configuration settings."""
-        return self.config.get('cohort_settings', {})
     
     def update_setting(self, key: str, value: Any) -> bool:
         """
@@ -178,11 +166,7 @@ class ConfigManager:
         audio_errors = self._validate_audio_settings()
         if audio_errors:
             errors['audio_settings'] = audio_errors
-        
-        # Validate conversation settings
-        conversation_errors = self._validate_conversation_settings()
-        if conversation_errors:
-            errors['conversation_settings'] = conversation_errors
+
         
         return errors
     
@@ -203,56 +187,16 @@ class ConfigManager:
         
         return errors
     
-    def _validate_conversation_settings(self) -> list:
-        """Validate conversation configuration settings."""
-        errors = []
-        conversation_settings = self.get_conversation_settings()
-        
-        # Validate max_duration
-        max_duration = conversation_settings.get('max_duration')
-        if max_duration and max_duration <= 0:
-            errors.append(f"Invalid max_duration: {max_duration}. Must be positive")
-        
-        # Validate connection_timeout
-        timeout = conversation_settings.get('connection_timeout')
-        if timeout and timeout <= 0:
-            errors.append(f"Invalid connection_timeout: {timeout}. Must be positive")
-        
-        return errors
-    
     def _get_default_config(self) -> Dict[str, Any]:
         """Get default configuration if config file is not available."""
         return {
-            'audio_settings': {
-                'voice_type': 'marin',
-                'speech_speed': 1.0,
-                'conversation_detection': {
-                    'silence_threshold': 2.0,
-                    'volume_threshold': 0.1
-                },
-                'quality_settings': {
-                    'sample_rate': 24000,
-                    'format': 'pcm16'
-                }
+            'audio_settings': {'voice_type': 'marin', 'speech_speed': 1.0},
+            'database_settings': {'database_name': '2027-physiobot'},
+            'openai_realtime': {
+                'model': 'gpt-realtime-2.1',
+                'reasoning_effort': 'minimal',
+                'transcription': {'model': 'gpt-live-transcribe'},
+                'turn_detection': {'type': 'server_vad', 'threshold': 0.5,
+                                   'prefix_padding_ms': 300, 'silence_duration_ms': 500},
             },
-            'conversation_settings': {
-                'max_duration': 1800,
-                'auto_save_interval': 300,
-                'connection_timeout': 30,
-                'max_responses': 50
-            },
-            'ui_settings': {
-                'show_live_transcript': True,
-                'enable_audio_visualization': True,
-                'theme': 'light'
-            },
-            'database_settings': {
-                'database_name': 'physiobot-realtime',
-                'collections': {
-                    'cohorts': 'cohorts',
-                    'valid_identifiers': 'valid_identifiers',
-                    'audio_transcripts': 'audio_transcripts',
-                    'instructors': 'instructors'
-                }
-            }
         }

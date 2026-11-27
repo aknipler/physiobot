@@ -1,61 +1,30 @@
 import streamlit as st
-from openai import OpenAI
-from utils.mongodb import check_identifier
+from utils.mongodb_realtime import check_identifier
 
-def is_identifier_valid():
-    identifier = st.session_state.get("user_identifier", "").strip()
-    if not identifier:
-        return False
-    return check_identifier(st.session_state["mongodb_uri"], identifier)
+
+def _read_prompt(path: str) -> str:
+    with open(path, "r", encoding="utf-8") as file:
+        return file.read()
+
 
 def setup():
-
-    if "patient_prompt" not in st.session_state: 
-        with open("./prompts/prompt.txt", "r", encoding="utf-8") as file:
-            patientprompt = file.read()
-
-        st.session_state["patient_prompt"] = patientprompt
-
+    """Initialise the session state shared by every page."""
+    # Text prompts are fallbacks for when the audio-specific prompts are missing.
+    if "patient_prompt" not in st.session_state:
+        st.session_state["patient_prompt"] = _read_prompt("./prompts/prompt.txt")
     if "supervisor_prompt" not in st.session_state:
-        with open("./prompts/supervisorprompt.txt", "r", encoding="utf-8") as file:
-            supervisorprompt = file.read()
-
-        st.session_state["supervisor_prompt"] = supervisorprompt
-
-    if "p_chat_history" not in st.session_state:
-        st.session_state["p_chat_history"] = []
-
-    if "s_chat_history" not in st.session_state:
-        st.session_state["s_chat_history"] = []
-
-    if "response_counter" not in st.session_state:
-        st.session_state["response_counter"] = 0
-
-    if "response_counter_2" not in st.session_state:
-        st.session_state["response_counter_2"] = 0
-    
-    if "part_1_done" not in st.session_state:
-        st.session_state["part_1_done"] = False
-
+        st.session_state["supervisor_prompt"] = _read_prompt("./prompts/supervisorprompt.txt")
     if "mongodb_uri" not in st.session_state:
         st.session_state["mongodb_uri"] = st.secrets["MONGODB_CONNECTION_STRING"]
 
-    if "p_conversation_finished" not in st.session_state:
-        st.session_state["p_conversation_finished"] = False
-    
-    if "s_conversation_finished" not in st.session_state:
-        st.session_state["s_conversation_finished"] = False
-
-    if "session_id" not in st.session_state:
-        st.session_state["session_id"] = None
-
-    if "user_identifier" not in st.session_state:
-        st.session_state["user_identifier"] = ""
-
-    # Set up OpenAI API client
-    client = OpenAI(api_key=st.secrets["OPENAI_API_KEY"])
-
-    return client
+    for key, default in {
+        "user_identifier": "",
+        "p_chat_history": [],
+        "p_conversation_finished": False,
+        "s_conversation_finished": False,
+        "session_id": None,
+    }.items():
+        st.session_state.setdefault(key, default)
 
 def init_page():
     setup()

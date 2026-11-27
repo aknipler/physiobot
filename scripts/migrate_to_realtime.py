@@ -1,12 +1,12 @@
 """
-Database migration script for physiobot-realtime system.
+Database migration script for PhysioBot system.
 Migrates from the legacy physiobot database to the new realtime structure.
 """
 
 import os
 import sys
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, Any
 import streamlit as st
 
@@ -36,10 +36,10 @@ def create_database_indexes(connection_string: str) -> bool:
     """
     try:
         config_manager = ConfigManager()
-        db_name = config_manager.get_setting('database_settings.database_name', 'physiobot-realtime')
+        db_name = config_manager.get_setting('database_settings.database_name', '2027-physiobot')
         
         client = get_mongo_client(connection_string)
-        db = getattr(client, db_name)
+        db = client[db_name]
         
         # Create indexes for audio_transcripts collection
         logger.info("Creating indexes for audio_transcripts collection...")
@@ -117,10 +117,10 @@ def validate_database_schema(connection_string: str) -> bool:
     """
     try:
         config_manager = ConfigManager()
-        db_name = config_manager.get_setting('database_settings.database_name', 'physiobot-realtime')
+        db_name = config_manager.get_setting('database_settings.database_name', '2027-physiobot')
         
         client = get_mongo_client(connection_string)
-        db = getattr(client, db_name)
+        db = client[db_name]
         
         # Check that required collections exist
         required_collections = ['cohorts', 'valid_identifiers', 'audio_transcripts', 'instructors']
@@ -162,7 +162,7 @@ def backup_legacy_database(connection_string: str, backup_prefix: str = "backup"
         client = get_mongo_client(connection_string)
         legacy_db = client.physiobot
         
-        timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+        timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         
         # Backup valid_identifiers
         legacy_identifiers = list(legacy_db.valid_identifiers.find({}))
@@ -189,7 +189,7 @@ def backup_legacy_database(connection_string: str, backup_prefix: str = "backup"
 
 def main():
     """Main migration function."""
-    logger.info("Starting physiobot-realtime database migration...")
+    logger.info("Starting PhysioBot database migration...")
     
     
     # Get MongoDB connection string

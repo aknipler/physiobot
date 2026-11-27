@@ -1,40 +1,14 @@
+# Voice used by the patient and the supervisor. Editable on the Admin page.
 audio_settings:
-  voice_type: "marin"  # Realtime voices: alloy, ash, ballad, coral, echo, sage, shimmer, verse, marin, cedar
-  speech_speed: 1.0    # Range: 0.25 - 1.5
-  conversation_detection:
-    silence_threshold: 2.0  # seconds
-    volume_threshold: 0.1
-  quality_settings:
-    sample_rate: 24000
-    format: "pcm16"
+  voice_type: "marin"  # alloy, ash, ballad, coral, echo, sage, shimmer, verse, marin, cedar
+  speech_speed: 1.0    # 0.25 - 1.5
 
-conversation_settings:
-  max_duration: 1800    # 30 minutes
-  auto_save_interval: 300  # 5 minutes
-  connection_timeout: 30
-  max_responses: 50     # Maximum number of responses per conversation
-
-ui_settings:
-  show_live_transcript: true
-  enable_audio_visualization: true
-  theme: "light"
-
-# Multi-cohort settings (Phase 1 preparation)
-cohort_settings:
-  default_cohort_id: "PHYSIO_DEFAULT"
-  enable_multi_cohort: false  # Will be enabled in later phases
-
-# Database settings
+# MongoDB database for identifiers, cohorts and transcripts (used by the app and scripts/).
 database_settings:
-  database_name: "physiobot-realtime"
-  collections:
-    cohorts: "cohorts"
-    valid_identifiers: "valid_identifiers"
-    audio_transcripts: "audio_transcripts"
-    instructors: "instructors"
+  database_name: "2027-physiobot"
 
-# OpenAI Realtime API settings (GA interface). Voice and speed come from audio_settings above.
-# Used to build the session baked into each short-lived client secret (utils/voice_component.py).
+# OpenAI Realtime API session (GA interface). Built into each short-lived client secret
+# by utils/voice_component.py. Model, reasoning effort and silence are editable on the Admin page.
 openai_realtime:
   model: "gpt-realtime-2.1"        # or "gpt-realtime-2.1-mini" (benchmark both, see docs/latency-study.html)
   reasoning_effort: "minimal"      # minimal | low | medium | high | xhigh; lower = faster replies
@@ -46,28 +20,3 @@ openai_realtime:
     threshold: 0.5
     prefix_padding_ms: 300
     silence_duration_ms: 500       # silence before the student's turn ends; adds directly to every reply's latency
-
-# Environment settings
-environment:
-  development: true
-  debug_logging: true
-  log_level: "INFO"
-
-# Phase 5 Testing settings
-testing_settings:
-  enable_automated_tests: true
-  test_schedule: "daily"
-  report_retention_days: 30
-  performance_thresholds:
-    max_latency_ms: 1500           # p95 reply latency (end of student speech -> first audio heard)
-    min_quality_score: 4.0
-    max_error_rate: 0.05
-
-# Phase 5 Monitoring settings
-monitoring_settings:
-  enable_real_time_monitoring: true
-  alert_thresholds:
-    high_cpu: 80
-    high_memory: 85
-    high_latency: 1500
-  dashboard_refresh_interval: 30

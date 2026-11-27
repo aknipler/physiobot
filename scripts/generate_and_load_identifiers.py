@@ -2,9 +2,12 @@ import pandas as pd
 from pymongo import MongoClient
 from pymongo.server_api import ServerApi
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 import logging
 import streamlit as st
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from utils.mongodb_realtime import get_database_name
 import hashlib
 import uuid
 
@@ -54,7 +57,7 @@ def process_and_load_identifiers(input_csv_path, connection_string):
 
         # Connect to MongoDB and upload only the identifiers
         client = get_mongo_client(connection_string)
-        db = client.physiobot_realtime
+        db = client[get_database_name()]
         collection = db.valid_identifiers
 
         # Clear existing identifiers if needed
@@ -67,7 +70,7 @@ def process_and_load_identifiers(input_csv_path, connection_string):
         documents = [
             {
                 "identifier": identifier,
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             }
             for identifier in df['identifier'].unique()
         ]

@@ -21,7 +21,7 @@ def get_database_name():
     global _config_manager
     if _config_manager is None:
         _config_manager = ConfigManager()
-    return _config_manager.get_setting('database_settings.database_name', 'physiobot-realtime')
+    return _config_manager.get_setting('database_settings.database_name', '2027-physiobot')
 
 def check_identifier(connection_string: str, identifier: str, cohort_id: Optional[str] = None) -> bool:
     """
@@ -37,10 +37,11 @@ def check_identifier(connection_string: str, identifier: str, cohort_id: Optiona
     """
     client = get_mongo_client(connection_string)
     db_name = get_database_name()
-    db = getattr(client, db_name)
+    db = client[db_name]
     
     try:
-        query = {"identifier": identifier, "is_active": True}
+        # Identifiers loaded from CSV have no is_active field; only an explicit False blocks login.
+        query = {"identifier": identifier, "is_active": {"$ne": False}}
         if cohort_id:
             query["cohort_id"] = cohort_id
             
@@ -65,7 +66,7 @@ def get_student_cohort(connection_string: str, identifier: str) -> Optional[str]
     """
     client = get_mongo_client(connection_string)
     db_name = get_database_name()
-    db = getattr(client, db_name)
+    db = client[db_name]
     
     try:
         result = db.valid_identifiers.find_one(
@@ -93,7 +94,7 @@ def log_audio_transcript(connection_string: str, conversation_type: str, transcr
     """
     client = get_mongo_client(connection_string)
     db_name = get_database_name()
-    db = getattr(client, db_name)
+    db = client[db_name]
     collection = db.audio_transcripts
 
     try:
@@ -148,7 +149,7 @@ def get_conversation_history(connection_string: str, identifier: str, cohort_id:
     """
     client = get_mongo_client(connection_string)
     db_name = get_database_name()
-    db = getattr(client, db_name)
+    db = client[db_name]
     
     try:
         query = {"identifier": identifier}
@@ -181,7 +182,7 @@ def update_session_metadata(connection_string: str, session_id: str, metadata: D
     """
     client = get_mongo_client(connection_string)
     db_name = get_database_name()
-    db = getattr(client, db_name)
+    db = client[db_name]
     
     try:
         result = db.audio_transcripts.update_one(
@@ -208,7 +209,7 @@ def get_cohort_statistics(connection_string: str, cohort_id: str) -> Dict[str, A
     """
     client = get_mongo_client(connection_string)
     db_name = get_database_name()
-    db = getattr(client, db_name)
+    db = client[db_name]
     
     try:
         # Count total students in cohort
@@ -268,9 +269,9 @@ def migrate_legacy_data(connection_string: str, legacy_db_name: str = "physiobot
         True if successful, False otherwise
     """
     client = get_mongo_client(connection_string)
-    legacy_db = getattr(client, legacy_db_name)
+    legacy_db = client[legacy_db_name]
     new_db_name = get_database_name()
-    new_db = getattr(client, new_db_name)
+    new_db = client[new_db_name]
     
     try:
         # Create default cohort for legacy data

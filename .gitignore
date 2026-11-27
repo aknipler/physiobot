@@ -1,6 +1,19 @@
-.streamlit/
-venv/
+# Secrets and local environment
+.streamlit/secrets.toml
 .env
+.venv/
+venv/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Student data exports
 *.csv
-*/__pycache__
+
+# OS files
 *.DS_Store
+
+# Local Claude Code instructions
+CLAUDE.md
+CLAUDE.local.md
