@@ -7,9 +7,9 @@ import os
 import sys
 import logging
 import pandas as pd
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
-from dotenv import load_dotenv
+import streamlit as st
 
 # Add the parent directory to sys.path to import utils
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -134,7 +134,7 @@ class BulkStudentManager:
                         "identifier": full_identifier,
                         "cohort_id": cohort_id,
                         "student_metadata": student_metadata,
-                        "created_at": datetime.utcnow(),
+                        "created_at": datetime.now(timezone.utc),
                         "is_active": True,
                         "assignment_attempts": 0,
                         "last_access": None
@@ -198,7 +198,7 @@ class BulkStudentManager:
                 {
                     "$set": {
                         "cohort_id": to_cohort,
-                        "updated_at": datetime.utcnow()
+                        "updated_at": datetime.now(timezone.utc)
                     }
                 }
             )
@@ -290,7 +290,7 @@ class BulkStudentManager:
             recent_access = db.valid_identifiers.count_documents({
                 "cohort_id": cohort_id,
                 "is_active": True,
-                "last_access": {"$gte": datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)}
+                "last_access": {"$gte": datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)}
             })
             
             return {
@@ -326,7 +326,7 @@ class BulkStudentManager:
                 {
                     "$set": {
                         "is_active": False,
-                        "deactivated_at": datetime.utcnow()
+                        "deactivated_at": datetime.now(timezone.utc)
                     }
                 }
             )
@@ -355,13 +355,11 @@ def main():
     
     args = parser.parse_args()
     
-    # Load environment variables
-    load_dotenv()
     
     # Get MongoDB connection string
-    connection_string = os.getenv("MONGODB_CONNECTION_STRING")
+    connection_string = st.secrets.get("MONGODB_CONNECTION_STRING")
     if not connection_string:
-        logger.error("MONGODB_CONNECTION_STRING not found in environment variables")
+        logger.error("MONGODB_CONNECTION_STRING not found in .streamlit/secrets.toml")
         return False
     
     manager = BulkStudentManager(connection_string)

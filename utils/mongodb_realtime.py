@@ -1,7 +1,7 @@
 from pymongo import MongoClient
 from pymongo.server_api import ServerApi
 from bson.objectid import ObjectId
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 import streamlit as st
 import logging
@@ -103,7 +103,7 @@ def log_audio_transcript(connection_string: str, conversation_type: str, transcr
         if conversation_type == "patient":
             # Create new document for patient conversation
             document = {
-                "timestamp": datetime.utcnow(),
+                "timestamp": datetime.now(timezone.utc),
                 "identifier": identifier,
                 "cohort_id": cohort_id,
                 "assignment_id": st.session_state.get("assignment_id", "default"),
@@ -280,7 +280,7 @@ def migrate_legacy_data(connection_string: str, legacy_db_name: str = "physiobot
             "academic_year": "2024",
             "semester": "Migration",
             "instructor_emails": [],
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(timezone.utc),
             "is_active": True,
             "settings": {}
         }

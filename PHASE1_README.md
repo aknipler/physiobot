@@ -62,10 +62,10 @@ pip install -r requirements.txt
 
 ### 2. Environment Setup
 
-Create a `.env` file with your MongoDB connection:
+Add your MongoDB connection to `.streamlit/secrets.toml` (run scripts from the project root):
 
-```bash
-MONGODB_CONNECTION_STRING=mongodb+srv://username:password@cluster.mongodb.net/
+```toml
+MONGODB_CONNECTION_STRING = "mongodb+srv://username:password@cluster.mongodb.net/"
 ```
 
 ### 3. Validate Phase 1 Installation

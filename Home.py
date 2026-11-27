@@ -11,19 +11,16 @@ def is_identifier_valid():
 def setup():
 
     if "patient_prompt" not in st.session_state: 
-        with open("./prompts/prompt.txt", "r") as file:
+        with open("./prompts/prompt.txt", "r", encoding="utf-8") as file:
             patientprompt = file.read()
 
         st.session_state["patient_prompt"] = patientprompt
 
     if "supervisor_prompt" not in st.session_state:
-        with open("./prompts/supervisorprompt.txt", "r") as file:
+        with open("./prompts/supervisorprompt.txt", "r", encoding="utf-8") as file:
             supervisorprompt = file.read()
 
         st.session_state["supervisor_prompt"] = supervisorprompt
-
-    if "model" not in st.session_state:
-        st.session_state["model"] = "gpt-4o-mini"
 
     if "p_chat_history" not in st.session_state:
         st.session_state["p_chat_history"] = []

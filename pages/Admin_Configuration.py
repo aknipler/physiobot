@@ -6,7 +6,7 @@ from typing import Dict, Any, List
 import pandas as pd
 from pathlib import Path
 
-from utils.config_manager import ConfigManager, get_config_manager
+from utils.config_manager import ConfigManager, get_config_manager, REALTIME_VOICES, SPEECH_SPEED_MIN, SPEECH_SPEED_MAX
 from utils.cohort_config_manager import CohortConfigManager
 from utils.mongodb_realtime import get_mongo_client
 
@@ -80,18 +80,17 @@ def audio_settings_interface(config_manager: ConfigManager):
         
         voice_type = st.selectbox(
             "Voice Type",
-            options=["alloy", "echo", "fable", "onyx", "nova", "shimmer"],
-            index=["alloy", "echo", "fable", "onyx", "nova", "shimmer"].index(
-                current_audio.get("voice_type", "alloy")
-            ),
+            options=REALTIME_VOICES,
+            index=REALTIME_VOICES.index(current_audio.get("voice_type", "marin"))
+            if current_audio.get("voice_type", "marin") in REALTIME_VOICES else REALTIME_VOICES.index("marin"),
             help="OpenAI voice model to use for patient responses"
         )
         
         speech_speed = st.slider(
             "Speech Speed",
-            min_value=0.25,
-            max_value=4.0,
-            value=current_audio.get("speech_speed", 1.0),
+            min_value=SPEECH_SPEED_MIN,
+            max_value=SPEECH_SPEED_MAX,
+            value=min(float(current_audio.get("speech_speed", 1.0)), SPEECH_SPEED_MAX),
             step=0.1,
             help="Speed of AI speech (1.0 = normal)"
         )

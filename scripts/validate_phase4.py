@@ -107,7 +107,7 @@ class Phase4Validator:
             self.errors.append("❌ Supervisor conversation page not found")
             return
         
-        with open(supervisor_page_path, 'r') as f:
+        with open(supervisor_page_path, 'r', encoding='utf-8') as f:
             content = f.read()
         
         # Check for required imports
@@ -270,7 +270,7 @@ class Phase4Validator:
             self.errors.append("❌ Audio supervisor prompt not found")
             return
         
-        with open(prompt_path, 'r') as f:
+        with open(prompt_path, 'r', encoding='utf-8') as f:
             prompt_content = f.read()
         
         # Check for required sections
@@ -347,7 +347,7 @@ class Phase4Validator:
         supervisor_page_path = self.project_root / 'pages' / '2_Supervisor_Conversation.py'
         
         if supervisor_page_path.exists():
-            with open(supervisor_page_path, 'r') as f:
+            with open(supervisor_page_path, 'r', encoding='utf-8') as f:
                 content = f.read()
             
             # Check for CSS styling
@@ -399,7 +399,7 @@ class Phase4Validator:
         
         try:
             import yaml
-            with open(config_path, 'r') as f:
+            with open(config_path, 'r', encoding='utf-8') as f:
                 config = yaml.safe_load(f)
             
             # Check for required configuration sections

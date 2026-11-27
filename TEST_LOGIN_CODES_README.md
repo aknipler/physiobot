@@ -68,11 +68,10 @@ TEST2,test,2024-12-19 10:00:00,Test code 2
 
 ## Environment Setup
 
-Make sure you have the required environment variables set:
+Make sure `.streamlit/secrets.toml` contains your connection string, and run the scripts from the project root:
 
-```bash
-# In your .env file or environment
-MONGODB_CONNECTION_STRING=your_mongodb_connection_string
+```toml
+MONGODB_CONNECTION_STRING = "your_mongodb_connection_string"
 ```
 
 ## Database Structure
@@ -103,12 +102,12 @@ Test codes are stored in MongoDB with this structure:
 3. Ensure the code is marked as `is_active: true`
 
 ### MongoDB Connection Issues
-1. Verify your `MONGODB_CONNECTION_STRING` environment variable
+1. Verify `MONGODB_CONNECTION_STRING` in `.streamlit/secrets.toml`
 2. Check network connectivity to MongoDB
 3. Ensure the database and collection exist
 
 ### Script Errors
-1. Install required dependencies: `pip install pandas pymongo python-dotenv`
+1. Install required dependencies: `uv sync`
 2. Check Python version compatibility
 3. Verify file permissions on the script
 

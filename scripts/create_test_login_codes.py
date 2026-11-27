@@ -12,7 +12,7 @@ import string
 import os
 from datetime import datetime
 import logging
-from dotenv import load_dotenv
+import streamlit as st
 import argparse
 
 # Setup logging
@@ -118,19 +118,17 @@ def main():
     parser.add_argument('--load-mongodb', action='store_true',
                        help='Load codes into MongoDB after generation')
     parser.add_argument('--mongodb-uri', 
-                       help='MongoDB connection string (overrides environment variable)')
+                       help='MongoDB connection string (overrides secrets.toml)')
     
     args = parser.parse_args()
     
-    # Load environment variables
-    load_dotenv()
     
     # Get MongoDB connection string
-    mongodb_uri = args.mongodb_uri or os.getenv("MONGODB_CONNECTION_STRING")
+    mongodb_uri = args.mongodb_uri or st.secrets.get("MONGODB_CONNECTION_STRING")
     
     if args.load_mongodb and not mongodb_uri:
         logging.error("MongoDB connection string required when --load-mongodb is used")
-        logging.error("Set MONGODB_CONNECTION_STRING environment variable or use --mongodb-uri")
+        logging.error("Set MONGODB_CONNECTION_STRING in .streamlit/secrets.toml or use --mongodb-uri")
         return
     
     # Generate test codes

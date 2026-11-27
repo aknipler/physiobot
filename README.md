@@ -33,11 +33,11 @@ You'll need:
    - Copy and save this key
 
 4. **Configure the Project**
-   - In the project folder, find the file called `.env`
-   - Replace the example values with your own:
-     ```
-     OPENAI_API_KEY=your_key_here
-     MONGODB_CONNECTION_STRING=your_mongodb_string_here
+   - In the project folder, open the file `.streamlit/secrets.toml`
+   - Replace the example values with your own (keep the quotes):
+     ```toml
+     OPENAI_API_KEY = "your_key_here"
+     MONGODB_CONNECTION_STRING = "your_mongodb_string_here"
      ```
 
 ### 2. Setting Up Student Access
@@ -140,19 +140,17 @@ pip install -r requirements.txt
 
 ### 2. Configuration
 
-1. Create a `.env` file in the project root with the following:
-```properties
-OPENAI_API_KEY=your_openai_api_key
-MONGODB_USERNAME=your_mongodb_username
-MONGODB_PASSWORD=your_mongodb_password
-MONGODB_CONNECTION_STRING=your_mongodb_connection_string
+All secrets are read through Streamlit's `st.secrets`, both by the app and by the scripts in `scripts/`.
+Create a `.streamlit/secrets.toml` file in the project root:
+```toml
+OPENAI_API_KEY = "your_openai_api_key"
+MONGODB_USERNAME = "your_mongodb_username"
+MONGODB_PASSWORD = "your_mongodb_password"
+MONGODB_CONNECTION_STRING = "your_mongodb_connection_string"
+ADMIN_ACCESS_KEY = "your_admin_access_key"
 ```
 
-2. Create a `.streamlit/secrets.toml` file:
-```toml
-OPENAI_API_KEY="your_openai_api_key"
-MONGODB_CONNECTION_STRING="your_mongodb_connection_string"
-```
+Run the app and the scripts from the project root so `.streamlit/secrets.toml` is found.
 
 ### 3. Setting Up Student Identifiers
 
@@ -225,7 +223,7 @@ physiobot/
 
 ## Security Considerations
 
-1. Never commit `.env` or `secrets.toml` files
+1. Never commit `.streamlit/secrets.toml`
 2. Keep the CSV with student-identifier mappings secure
 3. Only identifiers are stored in MongoDB, no personal information
 4. Regular database backups are recommended

@@ -65,7 +65,7 @@ def validate_phase5():
     print("\n⚙️ Checking configuration...")
     validation_results["total_checks"] += 1
     try:
-        with open("config.yaml", 'r') as f:
+        with open("config.yaml", 'r', encoding='utf-8') as f:
             config = yaml.safe_load(f)
             
         # Check for Phase 5 configuration sections
@@ -102,7 +102,7 @@ def validate_phase5():
     for doc_file in doc_files:
         if os.path.exists(doc_file):
             # Check if file has substantial content
-            with open(doc_file, 'r') as f:
+            with open(doc_file, 'r', encoding='utf-8') as f:
                 content = f.read()
                 if len(content) > 1000:  # At least 1000 characters
                     print(f"✅ {doc_file} (substantial content)")
@@ -209,7 +209,7 @@ def check_phase5_specific_content():
     
     # Check Audio_Preferences.py for specific content
     if os.path.exists("pages/Audio_Preferences.py"):
-        with open("pages/Audio_Preferences.py", 'r') as f:
+        with open("pages/Audio_Preferences.py", 'r', encoding='utf-8') as f:
             content = f.read()
             if "audio_test_interface" in content and "troubleshooting_interface" in content:
                 checks.append(("Audio Preferences functionality", True))
@@ -218,7 +218,7 @@ def check_phase5_specific_content():
     
     # Check Admin_Configuration.py for specific content
     if os.path.exists("pages/Admin_Configuration.py"):
-        with open("pages/Admin_Configuration.py", 'r') as f:
+        with open("pages/Admin_Configuration.py", 'r', encoding='utf-8') as f:
             content = f.read()
             if "cohort_management_interface" in content and "testing_tools_interface" in content:
                 checks.append(("Admin Configuration functionality", True))
@@ -227,7 +227,7 @@ def check_phase5_specific_content():
     
     # Check test file for comprehensive tests
     if os.path.exists("tests/test_audio_compatibility.py"):
-        with open("tests/test_audio_compatibility.py", 'r') as f:
+        with open("tests/test_audio_compatibility.py", 'r', encoding='utf-8') as f:
             content = f.read()
             if "test_browser_compatibility" in content and "test_audio_pipeline" in content:
                 checks.append(("Comprehensive test suite", True))

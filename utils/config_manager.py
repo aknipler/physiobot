@@ -6,6 +6,11 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
+# Built-in voices supported by the OpenAI Realtime API, and its output speed range.
+REALTIME_VOICES = ["alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse", "marin", "cedar"]
+SPEECH_SPEED_MIN = 0.25
+SPEECH_SPEED_MAX = 1.5
+
 # Global instance cache
 _config_manager_instance = None
 
@@ -187,15 +192,14 @@ class ConfigManager:
         audio_settings = self.get_audio_settings()
         
         # Validate voice type
-        valid_voices = ["alloy", "echo", "fable", "onyx", "nova", "shimmer"]
         voice_type = audio_settings.get('voice_type')
-        if voice_type and voice_type not in valid_voices:
-            errors.append(f"Invalid voice_type: {voice_type}. Must be one of {valid_voices}")
+        if voice_type and voice_type not in REALTIME_VOICES:
+            errors.append(f"Invalid voice_type: {voice_type}. Must be one of {REALTIME_VOICES}")
         
         # Validate speech speed
         speech_speed = audio_settings.get('speech_speed')
-        if speech_speed and not (0.25 <= speech_speed <= 4.0):
-            errors.append(f"Invalid speech_speed: {speech_speed}. Must be between 0.25 and 4.0")
+        if speech_speed and not (SPEECH_SPEED_MIN <= speech_speed <= SPEECH_SPEED_MAX):
+            errors.append(f"Invalid speech_speed: {speech_speed}. Must be between {SPEECH_SPEED_MIN} and {SPEECH_SPEED_MAX}")
         
         return errors
     
@@ -220,7 +224,7 @@ class ConfigManager:
         """Get default configuration if config file is not available."""
         return {
             'audio_settings': {
-                'voice_type': 'alloy',
+                'voice_type': 'marin',
                 'speech_speed': 1.0,
                 'conversation_detection': {
                     'silence_threshold': 2.0,

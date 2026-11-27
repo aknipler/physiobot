@@ -91,7 +91,7 @@ def check_configuration() -> bool:
         return False
     
     try:
-        with open(config_path, 'r') as file:
+        with open(config_path, 'r', encoding='utf-8') as file:
             config = yaml.safe_load(file)
         
         required_sections = [
@@ -190,7 +190,7 @@ def check_requirements() -> bool:
         return False
     
     try:
-        with open("requirements.txt", 'r') as file:
+        with open("requirements.txt", 'r', encoding='utf-8') as file:
             requirements = file.read()
         
         required_packages = [
@@ -227,7 +227,7 @@ def check_audio_conversation_page() -> bool:
         return False
     
     try:
-        with open(page_path, 'r') as file:
+        with open(page_path, 'r', encoding='utf-8') as file:
             content = file.read()
         
         required_features = [

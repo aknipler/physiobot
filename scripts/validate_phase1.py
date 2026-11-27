@@ -8,7 +8,7 @@ import sys
 import logging
 from datetime import datetime
 from typing import Dict, Any
-from dotenv import load_dotenv
+import streamlit as st
 
 # Add the parent directory to sys.path to import utils
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -179,13 +179,12 @@ class Phase1Validator:
         logger.info("Validating requirements...")
         
         try:
-            with open('requirements.txt', 'r') as f:
+            with open('requirements.txt', 'r', encoding='utf-8') as f:
                 requirements_content = f.read()
             
             required_packages = [
                 'openai',
                 'pymongo',
-                'python-dotenv',
                 'streamlit',
                 'websockets',
                 'PyYAML',
@@ -217,7 +216,7 @@ class Phase1Validator:
             "overall_status": all(self.validation_results.values()),
             "next_steps": [
                 "Install dependencies: pip install -r requirements.txt",
-                "Set up environment variables (MONGODB_CONNECTION_STRING)",
+                "Set MONGODB_CONNECTION_STRING in .streamlit/secrets.toml",
                 "Run database migration: python scripts/migrate_to_realtime.py",
                 "Test configuration: python -c 'from utils.config_manager import ConfigManager; cm = ConfigManager(); print(cm.validate_config())'",
                 "Proceed to Phase 2: Core Audio Infrastructure"
@@ -230,8 +229,6 @@ def main():
     logger.info("PhysioBot Realtime - Phase 1 Validation")
     logger.info("=" * 60)
     
-    # Load environment variables
-    load_dotenv()
     
     validator = Phase1Validator()
     
@@ -243,7 +240,7 @@ def main():
     ]
     
     # Database validations (only if connection string is available)
-    connection_string = os.getenv("MONGODB_CONNECTION_STRING")
+    connection_string = st.secrets.get("MONGODB_CONNECTION_STRING")
     if connection_string:
         validations.extend([
             ("Database Connection", lambda: validator.validate_database_connection(connection_string)),

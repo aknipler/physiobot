@@ -8,7 +8,7 @@ import sys
 import logging
 from datetime import datetime
 from typing import Dict, Any
-from dotenv import load_dotenv
+import streamlit as st
 
 # Add the parent directory to sys.path to import utils
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -191,13 +191,11 @@ def main():
     """Main migration function."""
     logger.info("Starting physiobot-realtime database migration...")
     
-    # Load environment variables
-    load_dotenv()
     
     # Get MongoDB connection string
-    connection_string = os.getenv("MONGODB_CONNECTION_STRING")
+    connection_string = st.secrets.get("MONGODB_CONNECTION_STRING")
     if not connection_string:
-        logger.error("MONGODB_CONNECTION_STRING not found in environment variables")
+        logger.error("MONGODB_CONNECTION_STRING not found in .streamlit/secrets.toml")
         return False
     
     # Configuration validation

@@ -1,6 +1,6 @@
 from typing import Dict, Any, Optional
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from utils.mongodb_realtime import get_mongo_client
 from utils.config_manager import ConfigManager
 
@@ -83,7 +83,7 @@ class CohortConfigManager:
                 {
                     "$set": {
                         "settings": settings,
-                        "updated_at": datetime.utcnow()
+                        "updated_at": datetime.now(timezone.utc)
                     }
                 },
                 upsert=True
@@ -127,7 +127,7 @@ class CohortConfigManager:
             # Add default settings and metadata
             cohort_document = {
                 **cohort_data,
-                'created_at': datetime.utcnow(),
+                'created_at': datetime.now(timezone.utc),
                 'is_active': True,
                 'settings': self._get_default_cohort_settings()
             }
@@ -194,7 +194,7 @@ class CohortConfigManager:
                 {
                     "$set": {
                         "is_active": False,
-                        "deactivated_at": datetime.utcnow()
+                        "deactivated_at": datetime.now(timezone.utc)
                     }
                 }
             )

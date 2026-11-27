@@ -551,7 +551,7 @@ class AudioCompatibilityTester:
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             filename = f"test_report_{timestamp}.json"
         
-        with open(filename, 'w') as f:
+        with open(filename, 'w', encoding='utf-8') as f:
             json.dump(report, f, indent=2, default=str)
         
         logger.info(f"Test report saved to {filename}")

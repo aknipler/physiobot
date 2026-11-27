@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 from utils.audio_manager import AudioManager
 from utils.conversation_handler import ConversationHandler, ConversationState
-from utils.config_manager import ConfigManager
+from utils.config_manager import ConfigManager, REALTIME_VOICES, SPEECH_SPEED_MIN, SPEECH_SPEED_MAX
 
 class TestAudioInfrastructureIntegration(unittest.IsolatedAsyncioTestCase):
     """Integration tests for audio infrastructure components."""
@@ -104,12 +104,11 @@ class TestAudioInfrastructureIntegration(unittest.IsolatedAsyncioTestCase):
         # Test audio settings validation specifically
         audio_settings = self.config_manager.get_audio_settings()
         voice_type = audio_settings.get('voice_type')
-        valid_voices = ["alloy", "echo", "fable", "onyx", "nova", "shimmer"]
-        self.assertIn(voice_type, valid_voices)
+        self.assertIn(voice_type, REALTIME_VOICES)
         
         speech_speed = audio_settings.get('speech_speed', 1.0)
         self.assertIsInstance(speech_speed, (int, float))
-        self.assertTrue(0.25 <= speech_speed <= 4.0)
+        self.assertTrue(SPEECH_SPEED_MIN <= speech_speed <= SPEECH_SPEED_MAX)
     
     async def test_callback_integration(self):
         """Test that callbacks work across component boundaries."""
@@ -227,14 +226,14 @@ class TestConfigurationIntegration(unittest.TestCase):
         
         # Verify required settings are present
         self.assertIn('model', openai_settings)
-        self.assertIn('voice', openai_settings)
-        self.assertIn('input_audio_format', openai_settings)
-        self.assertIn('output_audio_format', openai_settings)
-        
-        # Verify format consistency with audio settings
-        audio_format = config['audio_settings']['quality_settings']['format']
-        self.assertEqual(openai_settings['input_audio_format'], audio_format)
-        self.assertEqual(openai_settings['output_audio_format'], audio_format)
+        self.assertIn('turn_detection', openai_settings)
+
+        # The session sent to OpenAI must match the GA Realtime schema
+        from openai.types.realtime.realtime_session_create_request import RealtimeSessionCreateRequest
+        from utils.voice_component import build_session_config
+        session = RealtimeSessionCreateRequest.model_validate(build_session_config(config, "test"))
+        self.assertEqual(session.audio.output.voice, config['audio_settings']['voice_type'])
+        self.assertEqual(session.model, openai_settings['model'])
 
 if __name__ == '__main__':
     unittest.main()

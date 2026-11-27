@@ -13,8 +13,12 @@ logger = logging.getLogger(__name__)
 
 class RealtimeClient:
     """
-    WebSocket client for OpenAI Realtime Audio API.
+    Server-side WebSocket client for the OpenAI Realtime API (GA interface).
     Handles connection, audio streaming, and conversation management.
+
+    The app's pages talk to the Realtime API from the browser over WebRTC
+    (utils/voice_component.py). This client is for server-side use: scripts,
+    tests, and tools that need a Realtime session without a browser.
     """
     
     def __init__(self, api_key: str, config: Dict[str, Any]):
@@ -30,7 +34,7 @@ class RealtimeClient:
         self.realtime_config = config.get('openai_realtime', {})
         
         # Connection state
-        self.websocket: Optional[websockets.WebSocketServerProtocol] = None
+        self.websocket: Optional[websockets.ClientConnection] = None
         self.is_connected = False
         self.connection_id: Optional[str] = None
         
@@ -38,21 +42,24 @@ class RealtimeClient:
         self.url = "wss://api.openai.com/v1/realtime"
         
         # Session configuration
-        self.model = self.realtime_config.get('model', 'gpt-4o-realtime-preview-2024-10-01')
-        self.voice = self.realtime_config.get('voice', 'alloy')
-        self.input_audio_format = self.realtime_config.get('input_audio_format', 'pcm16')
-        self.output_audio_format = self.realtime_config.get('output_audio_format', 'pcm16')
+        audio_settings = config.get('audio_settings', {})
+        self.model = self.realtime_config.get('model', 'gpt-realtime-2.1')
+        self.voice = audio_settings.get('voice_type') or self.realtime_config.get('voice', 'marin')
+        self.reasoning_effort = self.realtime_config.get('reasoning_effort')
+        # GA audio formats are objects; pcm16 at 24 kHz matches the old "pcm16" string.
+        self.audio_format = {"type": "audio/pcm", "rate": 24000}
         
         # Turn detection settings
         turn_detection = self.realtime_config.get('turn_detection', {})
         self.turn_detection_type = turn_detection.get('type', 'server_vad')
         self.vad_threshold = turn_detection.get('threshold', 0.5)
         self.vad_prefix_padding_ms = turn_detection.get('prefix_padding_ms', 300)
-        self.vad_silence_duration_ms = turn_detection.get('silence_duration_ms', 200)
+        self.vad_silence_duration_ms = turn_detection.get('silence_duration_ms', 500)
+        self.vad_eagerness = turn_detection.get('eagerness', 'auto')
         
         # Transcription settings
-        transcription_config = self.realtime_config.get('input_audio_transcription', {})
-        self.transcription_model = transcription_config.get('model', 'whisper-1')
+        transcription_config = self.realtime_config.get('transcription', {})
+        self.transcription_model = transcription_config.get('model', 'gpt-live-transcribe')
         
         # Event callbacks
         self.on_audio_response: Optional[Callable] = None
@@ -80,11 +87,8 @@ class RealtimeClient:
             return True
         
         try:
-            # Set up headers
-            headers = {
-                "Authorization": f"Bearer {self.api_key}",
-                "OpenAI-Beta": "realtime=v1"
-            }
+            # GA interface: no OpenAI-Beta header (the beta was shut down on 2026-05-12)
+            headers = {"Authorization": f"Bearer {self.api_key}"}
             
             # Create SSL context
             ssl_context = ssl.create_default_context()
@@ -93,7 +97,7 @@ class RealtimeClient:
             logger.info(f"Connecting to {self.url}")
             self.websocket = await websockets.connect(
                 f"{self.url}?model={self.model}",
-                extra_headers=headers,
+                additional_headers=headers,
                 ssl=ssl_context,
                 ping_interval=20,
                 ping_timeout=10
@@ -133,25 +137,31 @@ class RealtimeClient:
     
     async def _configure_session(self) -> None:
         """Configure the session with initial settings."""
-        session_config = {
-            "type": "session.update",
-            "session": {
-                "modalities": ["text", "audio"],
-                "instructions": "You are a helpful assistant.",
-                "voice": self.voice,
-                "input_audio_format": self.input_audio_format,
-                "output_audio_format": self.output_audio_format,
-                "input_audio_transcription": {
-                    "model": self.transcription_model
-                },
-                "turn_detection": {
-                    "type": self.turn_detection_type,
-                    "threshold": self.vad_threshold,
-                    "prefix_padding_ms": self.vad_prefix_padding_ms,
-                    "silence_duration_ms": self.vad_silence_duration_ms
-                }
+        if self.turn_detection_type == "semantic_vad":
+            turn_detection = {"type": "semantic_vad", "eagerness": self.vad_eagerness}
+        else:
+            turn_detection = {
+                "type": "server_vad",
+                "threshold": self.vad_threshold,
+                "prefix_padding_ms": self.vad_prefix_padding_ms,
+                "silence_duration_ms": self.vad_silence_duration_ms,
             }
+        session = {
+            "type": "realtime",
+            "instructions": "You are a helpful assistant.",
+            "output_modalities": ["audio"],
+            "audio": {
+                "input": {
+                    "format": self.audio_format,
+                    "transcription": {"model": self.transcription_model},
+                    "turn_detection": turn_detection,
+                },
+                "output": {"format": self.audio_format, "voice": self.voice},
+            },
         }
+        if self.reasoning_effort:
+            session["reasoning"] = {"effort": self.reasoning_effort}
+        session_config = {"type": "session.update", "session": session}
         
         await self._send_message(session_config)
         logger.info("Session configured")
@@ -272,6 +282,7 @@ class RealtimeClient:
             message = {
                 "type": "session.update",
                 "session": {
+                    "type": "realtime",
                     "instructions": instructions
                 }
             }
@@ -320,20 +331,20 @@ class RealtimeClient:
             elif message_type == 'session.updated':
                 logger.debug("Session updated")
             
-            elif message_type == 'response.audio.delta':
+            elif message_type == 'response.output_audio.delta':
                 # Audio response chunk
                 audio_data = message.get('delta')
                 if audio_data and self.on_audio_response:
                     decoded_audio = base64.b64decode(audio_data)
                     await self._safe_callback(self.on_audio_response, decoded_audio)
             
-            elif message_type == 'response.audio_transcript.delta':
+            elif message_type == 'response.output_audio_transcript.delta':
                 # Transcript chunk
                 transcript = message.get('delta')
                 if transcript and self.on_transcript:
                     await self._safe_callback(self.on_transcript, transcript, False)
             
-            elif message_type == 'response.audio_transcript.done':
+            elif message_type == 'response.output_audio_transcript.done':
                 # Complete transcript
                 transcript = message.get('transcript')
                 if transcript and self.on_transcript:

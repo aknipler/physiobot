@@ -1,6 +1,6 @@
 audio_settings:
-  voice_type: "alloy"  # OpenAI voice options: alloy, echo, fable, onyx, nova, shimmer
-  speech_speed: 1.0    # Range: 0.25 - 4.0
+  voice_type: "marin"  # Realtime voices: alloy, ash, ballad, coral, echo, sage, shimmer, verse, marin, cedar
+  speech_speed: 1.0    # Range: 0.25 - 1.5
   conversation_detection:
     silence_threshold: 2.0  # seconds
     volume_threshold: 0.1
@@ -33,19 +33,19 @@ database_settings:
     audio_transcripts: "audio_transcripts"
     instructors: "instructors"
 
-# OpenAI Realtime API settings
+# OpenAI Realtime API settings (GA interface). Voice and speed come from audio_settings above.
+# Used to build the session baked into each short-lived client secret (utils/voice_component.py).
 openai_realtime:
-  model: "gpt-4o-realtime-preview-2024-10-01"
-  voice: "alloy"
-  input_audio_format: "pcm16"
-  output_audio_format: "pcm16"
-  input_audio_transcription:
-    model: "whisper-1"
+  model: "gpt-realtime-2.1"        # or "gpt-realtime-2.1-mini" (benchmark both, see docs/latency-study.html)
+  reasoning_effort: "minimal"      # minimal | low | medium | high | xhigh; lower = faster replies
+  transcription:
+    model: "gpt-live-transcribe"   # transcript of what the student says; does not delay the reply audio
+  noise_reduction: "near_field"    # near_field (headset/laptop mic) | far_field | remove the line to disable
   turn_detection:
-    type: "server_vad"
+    type: "server_vad"             # or "semantic_vad" with eagerness: low | medium | high | auto
     threshold: 0.5
     prefix_padding_ms: 300
-    silence_duration_ms: 200
+    silence_duration_ms: 500       # silence before the student's turn ends; adds directly to every reply's latency
 
 # Environment settings
 environment:
@@ -59,7 +59,7 @@ testing_settings:
   test_schedule: "daily"
   report_retention_days: 30
   performance_thresholds:
-    max_latency_ms: 200
+    max_latency_ms: 1500           # p95 reply latency (end of student speech -> first audio heard)
     min_quality_score: 4.0
     max_error_rate: 0.05
 
@@ -69,5 +69,5 @@ monitoring_settings:
   alert_thresholds:
     high_cpu: 80
     high_memory: 85
-    high_latency: 300
+    high_latency: 1500
   dashboard_refresh_interval: 30

@@ -4,7 +4,7 @@ from pymongo.server_api import ServerApi
 import os
 from datetime import datetime
 import logging
-from dotenv import load_dotenv
+import streamlit as st
 import hashlib
 import uuid
 
@@ -92,13 +92,11 @@ def process_and_load_identifiers(input_csv_path, connection_string):
             client.close()
 
 if __name__ == "__main__":
-    # Load environment variables
-    load_dotenv()
     
     # Get MongoDB connection string
-    connection_string = os.getenv("MONGODB_CONNECTION_STRING")
+    connection_string = st.secrets.get("MONGODB_CONNECTION_STRING")
     if not connection_string:
-        raise ValueError("MONGODB_CONNECTION_STRING not found in environment variables")
+        raise ValueError("MONGODB_CONNECTION_STRING not found in .streamlit/secrets.toml")
 
     # Get CSV path
     csv_path = input("Enter path to CSV file containing student information: ").strip()

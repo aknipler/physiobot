@@ -1,7 +1,7 @@
 from pymongo import MongoClient
 from pymongo.server_api import ServerApi
 from bson.objectid import ObjectId
-from datetime import datetime
+from datetime import datetime, timezone
 import streamlit as st
 
 def get_mongo_client(connection_string):
@@ -26,7 +26,7 @@ def log_transcript(connection_string, conversation_type, messages):
         if conversation_type == "patient":
             # Create new document for patient conversation
             document = {
-                "timestamp": datetime.utcnow(),
+                "timestamp": datetime.now(timezone.utc),
                 "patient_messages": messages,
                 "supervisor_messages": [],
                 "identifier": st.session_state.get("user_identifier", "anonymous")
