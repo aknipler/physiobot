@@ -6,6 +6,11 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
+# Built-in voices supported by the OpenAI Realtime API, and its output speed range.
+REALTIME_VOICES = ["alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse", "marin", "cedar"]
+SPEECH_SPEED_MIN = 0.25
+SPEECH_SPEED_MAX = 1.5
+
 # Global instance cache
 _config_manager_instance = None
 
@@ -25,7 +30,7 @@ def get_config_manager(config_path: str = "config.yaml") -> 'ConfigManager':
     return _config_manager_instance
 
 class ConfigManager:
-    """Configuration manager for physiobot-realtime application."""
+    """Configuration manager for PhysioBot application."""
     
     _instance = None
     _initialized = False
@@ -89,25 +94,9 @@ class ConfigManager:
         """Get audio configuration settings."""
         return self.config.get('audio_settings', {})
     
-    def get_conversation_settings(self) -> Dict[str, Any]:
-        """Get conversation configuration settings."""
-        return self.config.get('conversation_settings', {})
-    
-    def get_ui_settings(self) -> Dict[str, Any]:
-        """Get UI configuration settings."""
-        return self.config.get('ui_settings', {})
-    
-    def get_database_settings(self) -> Dict[str, Any]:
-        """Get database configuration settings."""
-        return self.config.get('database_settings', {})
-    
     def get_openai_realtime_settings(self) -> Dict[str, Any]:
         """Get OpenAI Realtime API configuration settings."""
         return self.config.get('openai_realtime', {})
-    
-    def get_cohort_settings(self) -> Dict[str, Any]:
-        """Get cohort configuration settings."""
-        return self.config.get('cohort_settings', {})
     
     def update_setting(self, key: str, value: Any) -> bool:
         """
@@ -173,11 +162,7 @@ class ConfigManager:
         audio_errors = self._validate_audio_settings()
         if audio_errors:
             errors['audio_settings'] = audio_errors
-        
-        # Validate conversation settings
-        conversation_errors = self._validate_conversation_settings()
-        if conversation_errors:
-            errors['conversation_settings'] = conversation_errors
+
         
         return errors
     
@@ -187,68 +172,26 @@ class ConfigManager:
         audio_settings = self.get_audio_settings()
         
         # Validate voice type
-        valid_voices = ["alloy", "echo", "fable", "onyx", "nova", "shimmer"]
         voice_type = audio_settings.get('voice_type')
-        if voice_type and voice_type not in valid_voices:
-            errors.append(f"Invalid voice_type: {voice_type}. Must be one of {valid_voices}")
+        if voice_type and voice_type not in REALTIME_VOICES:
+            errors.append(f"Invalid voice_type: {voice_type}. Must be one of {REALTIME_VOICES}")
         
         # Validate speech speed
         speech_speed = audio_settings.get('speech_speed')
-        if speech_speed and not (0.25 <= speech_speed <= 4.0):
-            errors.append(f"Invalid speech_speed: {speech_speed}. Must be between 0.25 and 4.0")
-        
-        return errors
-    
-    def _validate_conversation_settings(self) -> list:
-        """Validate conversation configuration settings."""
-        errors = []
-        conversation_settings = self.get_conversation_settings()
-        
-        # Validate max_duration
-        max_duration = conversation_settings.get('max_duration')
-        if max_duration and max_duration <= 0:
-            errors.append(f"Invalid max_duration: {max_duration}. Must be positive")
-        
-        # Validate connection_timeout
-        timeout = conversation_settings.get('connection_timeout')
-        if timeout and timeout <= 0:
-            errors.append(f"Invalid connection_timeout: {timeout}. Must be positive")
+        if speech_speed and not (SPEECH_SPEED_MIN <= speech_speed <= SPEECH_SPEED_MAX):
+            errors.append(f"Invalid speech_speed: {speech_speed}. Must be between {SPEECH_SPEED_MIN} and {SPEECH_SPEED_MAX}")
         
         return errors
     
     def _get_default_config(self) -> Dict[str, Any]:
         """Get default configuration if config file is not available."""
         return {
-            'audio_settings': {
-                'voice_type': 'alloy',
-                'speech_speed': 1.0,
-                'conversation_detection': {
-                    'silence_threshold': 2.0,
-                    'volume_threshold': 0.1
-                },
-                'quality_settings': {
-                    'sample_rate': 24000,
-                    'format': 'pcm16'
-                }
+            'audio_settings': {'voice_type': 'marin', 'speech_speed': 1.0},
+            'openai_realtime': {
+                'model': 'gpt-realtime-2.1',
+                'reasoning_effort': 'minimal',
+                'transcription': {'model': 'gpt-live-transcribe'},
+                'turn_detection': {'type': 'server_vad', 'threshold': 0.5,
+                                   'prefix_padding_ms': 300, 'silence_duration_ms': 500},
             },
-            'conversation_settings': {
-                'max_duration': 1800,
-                'auto_save_interval': 300,
-                'connection_timeout': 30,
-                'max_responses': 50
-            },
-            'ui_settings': {
-                'show_live_transcript': True,
-                'enable_audio_visualization': True,
-                'theme': 'light'
-            },
-            'database_settings': {
-                'database_name': 'physiobot-realtime',
-                'collections': {
-                    'cohorts': 'cohorts',
-                    'valid_identifiers': 'valid_identifiers',
-                    'audio_transcripts': 'audio_transcripts',
-                    'instructors': 'instructors'
-                }
-            }
         }

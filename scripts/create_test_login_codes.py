@@ -10,9 +10,12 @@ import pandas as pd
 import random
 import string
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 import logging
-from dotenv import load_dotenv
+import streamlit as st
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from utils.mongodb_realtime import get_database_name
 import argparse
 
 # Setup logging
@@ -79,7 +82,7 @@ def load_codes_to_mongodb(csv_file, connection_string):
         
         # Connect to MongoDB
         client = MongoClient(connection_string, server_api=ServerApi('1'))
-        db = client.physiobot_realtime
+        db = client[get_database_name()]
         collection = db.valid_identifiers
         
         # Prepare documents
@@ -88,7 +91,7 @@ def load_codes_to_mongodb(csv_file, connection_string):
             documents.append({
                 "identifier": row['identifier'],
                 "is_active": True,
-                "created_at": datetime.utcnow(),
+                "created_at": datetime.now(timezone.utc),
                 "test_code": True,
                 "description": row.get('description', 'Test code')
             })
@@ -117,21 +120,14 @@ def main():
                        help='Output CSV file path (default: test_login_codes.csv)')
     parser.add_argument('--load-mongodb', action='store_true',
                        help='Load codes into MongoDB after generation')
-    parser.add_argument('--mongodb-uri', 
-                       help='MongoDB connection string (overrides environment variable)')
-    
     args = parser.parse_args()
     
-    # Load environment variables
-    load_dotenv()
     
-    # Get MongoDB connection string
-    mongodb_uri = args.mongodb_uri or os.getenv("MONGODB_CONNECTION_STRING")
-    
+    # Only access secrets when a database connection is requested.
+    mongodb_uri = st.secrets.get("MONGODB_CONNECTION_STRING") if args.load_mongodb else None
+
     if args.load_mongodb and not mongodb_uri:
-        logging.error("MongoDB connection string required when --load-mongodb is used")
-        logging.error("Set MONGODB_CONNECTION_STRING environment variable or use --mongodb-uri")
-        return
+        parser.error("Set MONGODB_CONNECTION_STRING in .streamlit/secrets.toml when using --load-mongodb")
     
     # Generate test codes
     df = create_test_codes(args.num_codes, args.output_file)

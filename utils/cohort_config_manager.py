@@ -1,7 +1,7 @@
 from typing import Dict, Any, Optional
 import logging
-from datetime import datetime
-from utils.mongodb_realtime import get_mongo_client
+from datetime import datetime, timezone
+from utils.mongodb_realtime import get_database_name, get_mongo_client
 from utils.config_manager import ConfigManager
 
 logger = logging.getLogger(__name__)
@@ -24,7 +24,7 @@ class CohortConfigManager:
         if _config_manager is None:
             _config_manager = ConfigManager()
         self.config_manager = _config_manager
-        self.database_name = self.config_manager.get_setting('database_settings.database_name', 'physiobot-realtime')
+        self.database_name = get_database_name()
     
     def get_cohort_config(self, cohort_id: str) -> Dict[str, Any]:
         """
@@ -38,7 +38,7 @@ class CohortConfigManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.database_name)
+            db = client[self.database_name]
             cohorts_collection = db.cohorts
             
             cohort = cohorts_collection.find_one({"cohort_id": cohort_id})
@@ -75,7 +75,7 @@ class CohortConfigManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.database_name)
+            db = client[self.database_name]
             cohorts_collection = db.cohorts
             
             result = cohorts_collection.update_one(
@@ -83,7 +83,7 @@ class CohortConfigManager:
                 {
                     "$set": {
                         "settings": settings,
-                        "updated_at": datetime.utcnow()
+                        "updated_at": datetime.now(timezone.utc)
                     }
                 },
                 upsert=True
@@ -115,7 +115,7 @@ class CohortConfigManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.database_name)
+            db = client[self.database_name]
             cohorts_collection = db.cohorts
             
             # Ensure required fields
@@ -127,7 +127,7 @@ class CohortConfigManager:
             # Add default settings and metadata
             cohort_document = {
                 **cohort_data,
-                'created_at': datetime.utcnow(),
+                'created_at': datetime.now(timezone.utc),
                 'is_active': True,
                 'settings': self._get_default_cohort_settings()
             }
@@ -157,12 +157,13 @@ class CohortConfigManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.database_name)
+            db = client[self.database_name]
             cohorts_collection = db.cohorts
             
             cohorts = list(cohorts_collection.find(
                 {"is_active": True},
-                {"_id": 0, "cohort_id": 1, "cohort_name": 1, "academic_year": 1, "semester": 1}
+                {"_id": 0, "cohort_id": 1, "cohort_name": 1, "academic_year": 1, "semester": 1,
+                 "created_at": 1, "instructor_emails": 1, "is_active": 1}
             ))
             
             return cohorts
@@ -186,7 +187,7 @@ class CohortConfigManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.database_name)
+            db = client[self.database_name]
             cohorts_collection = db.cohorts
             
             result = cohorts_collection.update_one(
@@ -194,7 +195,7 @@ class CohortConfigManager:
                 {
                     "$set": {
                         "is_active": False,
-                        "deactivated_at": datetime.utcnow()
+                        "deactivated_at": datetime.now(timezone.utc)
                     }
                 }
             )
@@ -235,7 +236,6 @@ class CohortConfigManager:
         """Get default settings for new cohorts."""
         return {
             'audio_settings': self.config_manager.get_audio_settings(),
-            'conversation_settings': self.config_manager.get_conversation_settings(),
             'assignment_settings': {
                 'patient_prompt_override': None,
                 'supervisor_prompt_override': None,

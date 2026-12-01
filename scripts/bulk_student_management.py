@@ -1,5 +1,5 @@
 """
-Bulk student management for physiobot-realtime system.
+Bulk student management for PhysioBot system.
 Handles loading, transferring, and managing students across cohorts.
 """
 
@@ -7,9 +7,9 @@ import os
 import sys
 import logging
 import pandas as pd
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
-from dotenv import load_dotenv
+import streamlit as st
 
 # Add the parent directory to sys.path to import utils
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -101,7 +101,7 @@ class BulkStudentManager:
             
             # Process students
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.db_name)
+            db = client[self.db_name]
             
             documents = []
             for index, row in df.iterrows():
@@ -134,7 +134,7 @@ class BulkStudentManager:
                         "identifier": full_identifier,
                         "cohort_id": cohort_id,
                         "student_metadata": student_metadata,
-                        "created_at": datetime.utcnow(),
+                        "created_at": datetime.now(timezone.utc),
                         "is_active": True,
                         "assignment_attempts": 0,
                         "last_access": None
@@ -185,7 +185,7 @@ class BulkStudentManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.db_name)
+            db = client[self.db_name]
             
             # Build query
             query = {"cohort_id": from_cohort, "is_active": True}
@@ -198,7 +198,7 @@ class BulkStudentManager:
                 {
                     "$set": {
                         "cohort_id": to_cohort,
-                        "updated_at": datetime.utcnow()
+                        "updated_at": datetime.now(timezone.utc)
                     }
                 }
             )
@@ -226,7 +226,7 @@ class BulkStudentManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.db_name)
+            db = client[self.db_name]
             
             # Get students
             students = list(db.valid_identifiers.find(
@@ -271,7 +271,7 @@ class BulkStudentManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.db_name)
+            db = client[self.db_name]
             
             # Count active students
             active_students = db.valid_identifiers.count_documents({
@@ -290,7 +290,7 @@ class BulkStudentManager:
             recent_access = db.valid_identifiers.count_documents({
                 "cohort_id": cohort_id,
                 "is_active": True,
-                "last_access": {"$gte": datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)}
+                "last_access": {"$gte": datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)}
             })
             
             return {
@@ -319,14 +319,14 @@ class BulkStudentManager:
         """
         try:
             client = get_mongo_client(self.connection_string)
-            db = getattr(client, self.db_name)
+            db = client[self.db_name]
             
             result = db.valid_identifiers.update_many(
                 {"cohort_id": cohort_id},
                 {
                     "$set": {
                         "is_active": False,
-                        "deactivated_at": datetime.utcnow()
+                        "deactivated_at": datetime.now(timezone.utc)
                     }
                 }
             )
@@ -345,7 +345,7 @@ def main():
     """Main function for command-line usage."""
     import argparse
     
-    parser = argparse.ArgumentParser(description="Bulk student management for physiobot-realtime")
+    parser = argparse.ArgumentParser(description="Bulk student management for PhysioBot")
     parser.add_argument("action", choices=["load", "transfer", "export", "summary"], help="Action to perform")
     parser.add_argument("--csv", help="CSV file path for load/export operations")
     parser.add_argument("--cohort", required=True, help="Cohort ID")
@@ -355,13 +355,11 @@ def main():
     
     args = parser.parse_args()
     
-    # Load environment variables
-    load_dotenv()
     
     # Get MongoDB connection string
-    connection_string = os.getenv("MONGODB_CONNECTION_STRING")
+    connection_string = st.secrets.get("MONGODB_CONNECTION_STRING")
     if not connection_string:
-        logger.error("MONGODB_CONNECTION_STRING not found in environment variables")
+        logger.error("MONGODB_CONNECTION_STRING not found in .streamlit/secrets.toml")
         return False
     
     manager = BulkStudentManager(connection_string)

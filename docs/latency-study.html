@@ -1,0 +1,337 @@
+<title>PhysioBot Voice Latency Study</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: single reading column (~72ch) with wide tables/figures allowed to scroll in their own containers. */
+:root {
+  --bg: #f6f8f8;
+  --surface: #ffffff;
+  --fg: #16201f;
+  --muted: #56625f;
+  --rule: #d9e1df;
+  --accent: #0f766e;
+  --accent-soft: #d5ece9;
+  --crit: #b42318;
+  --crit-soft: #fbe4e1;
+  --warn: #a15c07;
+  --warn-soft: #fbefd9;
+  --ok: #2f7d32;
+  --ok-soft: #e2f1e2;
+  --seg-vad: #c2410c;
+  --seg-net: #64748b;
+  --seg-model: #0f766e;
+  --seg-play: #94a3b8;
+  --font-body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1514; --surface: #161e1d; --fg: #e3ebe9; --muted: #9aa8a5; --rule: #2a3533;
+    --accent: #3fb8ab; --accent-soft: #173a36; --crit: #f0857a; --crit-soft: #3b1d1a;
+    --warn: #e9b45c; --warn-soft: #3a2c14; --ok: #7cc47f; --ok-soft: #1c331d;
+    --seg-vad: #f08a4b; --seg-net: #8796ab; --seg-model: #3fb8ab; --seg-play: #5d6b80;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1514; --surface: #161e1d; --fg: #e3ebe9; --muted: #9aa8a5; --rule: #2a3533;
+  --accent: #3fb8ab; --accent-soft: #173a36; --crit: #f0857a; --crit-soft: #3b1d1a;
+  --warn: #e9b45c; --warn-soft: #3a2c14; --ok: #7cc47f; --ok-soft: #1c331d;
+  --seg-vad: #f08a4b; --seg-net: #8796ab; --seg-model: #3fb8ab; --seg-play: #5d6b80;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.6; }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 40px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 40px; }
+header { display: flex; flex-direction: column; gap: 12px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { font-size: clamp(28px, 4.5vw, 40px); line-height: 1.15; margin: 0; text-wrap: balance; font-weight: 700; letter-spacing: -.01em; }
+h2 { font-size: 22px; margin: 0 0 12px; text-wrap: balance; }
+h3 { font-size: 17px; margin: 20px 0 8px; }
+p { margin: 0 0 12px; max-width: 70ch; }
+.lede { font-size: 18px; color: var(--muted); max-width: 66ch; }
+.meta { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+code, .mono { font-family: var(--font-mono); font-size: .88em; }
+code { background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+section { display: flex; flex-direction: column; }
+ul, ol { margin: 0 0 12px; padding-left: 22px; max-width: 70ch; }
+li { margin: 4px 0; }
+
+.callout { border: 1px solid var(--crit); background: var(--crit-soft); border-radius: 8px; padding: 16px 18px; }
+.callout h2 { color: var(--crit); font-size: 18px; margin-bottom: 8px; }
+.callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.kpi .v { font-family: var(--font-mono); font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.kpi .l { font-size: 13px; color: var(--muted); line-height: 1.4; }
+
+.figure { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 18px; overflow-x: auto; }
+.figure svg { display: block; min-width: 560px; width: 100%; height: auto; }
+.figure svg text { fill: var(--fg); font-family: var(--font-mono); font-size: 12px; }
+.figure svg .muted { fill: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+.caption { font-size: 13px; color: var(--muted); margin-top: 10px; max-width: 80ch; }
+
+.tbl { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.pill { display: inline-block; font-family: var(--font-mono); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.p-crit { background: var(--crit-soft); color: var(--crit); }
+.p-warn { background: var(--warn-soft); color: var(--warn); }
+.p-ok { background: var(--ok-soft); color: var(--ok); }
+.p-info { background: var(--accent-soft); color: var(--accent); }
+
+.recs { display: flex; flex-direction: column; gap: 12px; padding: 0; list-style: none; max-width: none; }
+.rec { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; display: grid; grid-template-columns: 34px 1fr; gap: 4px 12px; }
+.rec .n { font-family: var(--font-mono); font-size: 20px; color: var(--accent); grid-row: span 3; }
+.rec h3 { margin: 0; font-size: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rec p { margin: 0; font-size: 15px; min-width: 0; }
+.rec .gain { font-size: 13px; color: var(--muted); }
+
+pre { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55; margin: 0; }
+details { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 16px; }
+summary { cursor: pointer; font-weight: 600; }
+details[open] summary { margin-bottom: 10px; }
+.src li { font-size: 14px; overflow-wrap: anywhere; }
+.tag { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Study · Voice latency · 27 Nov 2026</div>
+    <h1>PhysioBot voice latency study</h1>
+    <p class="lede">How long a student waits between finishing a sentence and hearing the AI patient or supervisor reply, where that time goes, and what to change first. Every figure is tagged as measured, read from the code, or estimated.</p>
+    <p class="meta">Scope: <code>pages/1_Patient_Conversation.py</code>, <code>pages/2_Supervisor_Conversation.py</code>, <code>utils/realtime_client.py</code>, <code>utils/conversation_handler.py</code>, <code>config.yaml</code></p>
+  </header>
+
+  <div class="callout" role="note">
+    <h2>Fix these first: neither conversation can connect today</h2>
+    <ul>
+      <li><strong>Patient page.</strong> It calls <code>gpt-4o-realtime-preview-2024-10-01</code> through the beta interface (<code>OpenAI-Beta: realtime=v1</code>, SDP posted to <code>/v1/realtime</code>). OpenAI's deprecations page lists that model as shut down on <strong>10 Oct 2025</strong> and the beta header as shut down on <strong>12 May 2026</strong>. Not tested against the live API, because the project only has dummy keys.</li>
+      <li><strong>Supervisor page.</strong> In local tests it never received a single reply event. The causes are three separate bugs, described under Measurements.</li>
+    </ul>
+    <p>Latency tuning only matters once both pages connect again. Recommendations 1 and 4 do that, and the latency improvements are designed into them.</p>
+  </div>
+
+  <section>
+    <h2>Headline numbers</h2>
+    <div class="kpis">
+      <div class="kpi"><span class="v">800 ms</span><span class="l">Silence the patient page waits before treating the student's turn as finished. Hard-coded in JS; <code>config.yaml</code> says 200 and is ignored. <span class="tag">from code</span></span></div>
+      <div class="kpi"><span class="v">221 ms</span><span class="l">Average HTTPS request round trip from this machine to OpenAI's API servers, 8 runs, range 190–245 ms. <span class="tag">measured</span></span></div>
+      <div class="kpi"><span class="v">≈1.5 s</span><span class="l">Estimated wait per patient turn after migrating, with today's settings. <span class="tag">estimated</span></span></div>
+      <div class="kpi"><span class="v">0</span><span class="l">Supervisor reply events received when the page's connect-then-send pattern was replayed against a mock server. <span class="tag">measured</span></span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Where one patient turn's time goes</h2>
+    <p>The wait from the moment the student stops talking to the first sound of the patient's reply. The 800 ms comes from the code and the 221 ms round trip was measured here. The model's time-to-first-audio comes from third-party reports, because OpenAI publishes no figure. Playout buffer is a typical WebRTC value.</p>
+    <div class="figure">
+      <svg viewBox="0 0 640 190" role="img" aria-label="Stacked bars: current about 1480 ms, half of it the 800 ms silence wait; proposed about 1080 ms with a 400 ms wait.">
+        <!-- scale: x = 120 + ms * 0.3125  (1600 ms -> 500 px) -->
+        <g stroke="var(--rule)" stroke-width="1">
+          <line x1="120" y1="20" x2="120" y2="150"/>
+          <line x1="245" y1="20" x2="245" y2="150"/>
+          <line x1="370" y1="20" x2="370" y2="150"/>
+          <line x1="495" y1="20" x2="495" y2="150"/>
+          <line x1="620" y1="20" x2="620" y2="150"/>
+        </g>
+        <text x="120" y="168" text-anchor="middle" class="muted">0</text>
+        <text x="245" y="168" text-anchor="middle" class="muted">400</text>
+        <text x="370" y="168" text-anchor="middle" class="muted">800</text>
+        <text x="495" y="168" text-anchor="middle" class="muted">1200</text>
+        <text x="612" y="168" text-anchor="end" class="muted">1600 ms</text>
+
+        <text x="0" y="57">Current</text>
+        <text x="0" y="72" class="muted">VAD 800 ms</text>
+        <rect x="120" y="40" width="250" height="36" fill="var(--seg-vad)"/>
+        <rect x="370" y="40" width="34.4" height="36" fill="var(--seg-net)"/>
+        <rect x="404.4" y="40" width="125" height="36" fill="var(--seg-model)"/>
+        <rect x="529.4" y="40" width="34.4" height="36" fill="var(--seg-net)"/>
+        <rect x="563.8" y="40" width="18.7" height="36" fill="var(--seg-play)"/>
+        <text x="588" y="63">1480</text>
+
+        <text x="0" y="117">Proposed</text>
+        <text x="0" y="132" class="muted">VAD 400 ms</text>
+        <rect x="120" y="100" width="125" height="36" fill="var(--seg-vad)"/>
+        <rect x="245" y="100" width="34.4" height="36" fill="var(--seg-net)"/>
+        <rect x="279.4" y="100" width="125" height="36" fill="var(--seg-model)"/>
+        <rect x="404.4" y="100" width="34.4" height="36" fill="var(--seg-net)"/>
+        <rect x="438.8" y="100" width="18.7" height="36" fill="var(--seg-play)"/>
+        <text x="463" y="123">1080</text>
+      </svg>
+      <div class="legend">
+        <span><i style="background:var(--seg-vad)"></i>End-of-turn silence wait (config)</span>
+        <span><i style="background:var(--seg-net)"></i>Network, each way (~110 ms, half the measured round trip)</span>
+        <span><i style="background:var(--seg-model)"></i>Model to first audio (~400 ms, 300–500 reported)</span>
+        <span><i style="background:var(--seg-play)"></i>Playout buffer (~60 ms)</span>
+      </div>
+      <p class="caption">The silence wait is the largest single part of each turn. It is also the only part you control with one config value. The network leg is set by distance, because OpenAI's WebRTC media servers are in the US. Choice of model controls the model leg. Measure every bar with the instrumentation below before deciding anything on these numbers.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>What the code does today</h2>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Area</th><th>Finding</th><th>Effect on latency</th><th></th></tr></thead>
+        <tbody>
+          <tr><td>Patient model + API</td><td>Uses the shut-down <code>gpt-4o-realtime-preview-2024-10-01</code> and the beta header (<code>1_Patient_Conversation.py:164</code>).</td><td>Cannot connect at all</td><td><span class="pill p-crit">Blocker</span></td></tr>
+          <tr><td>Turn detection</td><td><code>server_vad</code>, <code>silence_duration_ms: 800</code> hard-coded (line 379). <code>config.yaml</code> sets 200, and the page never reads it.</td><td>+800 ms on every turn</td><td><span class="pill p-warn">High</span></td></tr>
+          <tr><td>Session start</td><td>Sequence: microphone → SDP offer → POST to OpenAI → wait for data channel → <code>session.update</code> → <code>response.create</code>. Each step waits for the previous one.</td><td>Setup takes several round trips at ~220 ms each</td><td><span class="pill p-warn">Medium</span></td></tr>
+          <tr><td>API key</td><td>The real OpenAI key is written into the page's JavaScript (line 88).</td><td>A security problem. The fix also removes one setup round trip (rec. 2).</td><td><span class="pill p-crit">Security</span></td></tr>
+          <tr><td>Status feedback</td><td>Listens for <code>input_audio_buffer.speech_ended</code>, an event the API never sends (the real one is <code>speech_stopped</code>), so "Processing…" never shows.</td><td>The wait feels longer, because nothing shows the patient heard the student</td><td><span class="pill p-info">UX</span></td></tr>
+          <tr><td>Transcript display</td><td>Patient text only appears on <code>response.done</code>, after the whole reply has been spoken.</td><td>Text trails the audio by the full length of the reply</td><td><span class="pill p-info">UX</span></td></tr>
+          <tr><td>Supervisor transport</td><td>A Python WebSocket inside Streamlit. Each button press runs <code>asyncio.run()</code>, which closes the event loop that owns the socket.</td><td>No replies arrive (see M4)</td><td><span class="pill p-crit">Blocker</span></td></tr>
+          <tr><td>Supervisor audio</td><td><code>AudioManager</code> has no microphone capture or speaker output. Its queues are never filled or played.</td><td>Voice input and audio output can't work</td><td><span class="pill p-crit">Blocker</span></td></tr>
+          <tr><td>Database writes</td><td>A new <code>MongoClient</code> is created for every call (<code>utils/mongodb_realtime.py</code>).</td><td>Slows saving only, not conversation turns</td><td><span class="pill p-ok">Low</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Measurements taken for this study</h2>
+    <p>No real API key was available, so the tests below measure the network and the project's own code. The supervisor's Python connection path was run against a mock Realtime server on localhost. The test script is at <code>scripts/latency_lab.py</code> and can be rerun from the project root with <code>uv run python scripts/latency_lab.py</code>.</p>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>ID</th><th>What was measured</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td class="num">M1</td><td>HTTPS round trip to <code>api.openai.com</code>, 8 runs from this machine. Includes the Cloudflare edge hop (MEL).</td><td class="num">DNS 7 · TCP 9 · TLS 24 · request 221 ms avg (190–245)</td></tr>
+          <tr><td class="num">M2</td><td>Unmodified <code>RealtimeClient.connect()</code> with the installed <code>websockets</code> 17.4</td><td><code>TypeError: … unexpected keyword argument 'extra_headers'</code>. websockets 14+ renamed the argument to <code>additional_headers</code>.</td></tr>
+          <tr><td class="num">M3</td><td>Overhead the Python client adds when its event loop stays open (30 text turns, mock server replies instantly)</td><td class="num">connect 1.5 ms · send→first delta 0.30 ms · send→done 0.37 ms (median)</td></tr>
+          <tr><td class="num">M4</td><td>The page's actual pattern: <code>asyncio.run(connect)</code> on one rerun, then <code>asyncio.run(send_text)</code> on the next</td><td>0 events received in 2 s. The socket and its listener die when the first loop closes.</td></tr>
+          <tr><td class="num">M5</td><td>Supervisor auth argument. <code>ConversationHandler(config, client)</code> receives the <code>OpenAI</code> client object from <code>Home.setup()</code> where it expects the API key string.</td><td>The request header becomes <code>Bearer &lt;OpenAI object&gt;</code>, so login fails (read from code)</td></tr>
+          <tr><td class="num">M6</td><td>Prompt sizes, at ≈4 characters per token</td><td class="num">patient 2,264 ch (~570 tok) · supervisor 6,357 ch (~1,600 tok) · +~1,000 tok per 20 exchanges of transcript</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption">M3 shows the Python code itself adds well under 1 ms. The supervisor's problems all come from how it is wired into Streamlit, not from the client code's speed. M6 shows both prompts are well under the 16,384-token limit on instructions, so prompt length is a minor factor in latency.</p>
+  </section>
+
+  <section>
+    <h2>Recommendations, in order</h2>
+    <ol class="recs">
+      <li class="rec"><span class="n">1</span>
+        <h3>Move the patient page to the current Realtime API <span class="pill p-crit">Blocker</span></h3>
+        <p>Post the SDP offer to <code>/v1/realtime/calls</code>, drop the <code>OpenAI-Beta</code> header, and use <code>session.type: "realtime"</code> with audio settings under <code>session.audio.input</code> and <code>session.audio.output</code>. Rename the events the page handles, for example <code>response.audio.delta</code> → <code>response.output_audio.delta</code>. For the model, benchmark <code>gpt-realtime-2.1</code> against <code>gpt-realtime-2.1-mini</code> with metric T1 below. Avoid <code>gpt-realtime</code> and <code>gpt-realtime-mini</code>, which shut down on 20 Jan 2027.</p>
+        <p class="gain">Gain: the page works again. Model choice is the second-largest lever on turn time.</p>
+      </li>
+      <li class="rec"><span class="n">2</span>
+        <h3>Have the server issue a short-lived key with the session settings included <span class="pill p-warn">High</span></h3>
+        <p>When the page renders, the Python side calls <code>POST /v1/realtime/client_secrets</code> with the full session: instructions, voice, turn detection and transcription. The browser then uses that short-lived key, and the real key never reaches it. The session is ready the moment the call connects, so the browser no longer sends a separate <code>session.update</code>. The first <code>response.create</code> can go as soon as the data channel opens.</p>
+        <p class="gain">Gain: one less round trip at setup (~220 ms), and the API key is no longer exposed in the browser.</p>
+      </li>
+      <li class="rec"><span class="n">3</span>
+        <h3>Shorten the end-of-turn wait and drive it from <code>config.yaml</code> <span class="pill p-warn">High</span></h3>
+        <p>Read <code>openai_realtime.turn_detection</code> from config instead of hard-coding it. Test three settings: <code>server_vad</code> at 500 ms, <code>server_vad</code> at 400 ms, and <code>semantic_vad</code> with <code>eagerness: "high"</code>. Semantic VAD decides from the words spoken, not from silence alone. That fits students who pause in the middle of a clinical question, where a short silence timeout would cut them off.</p>
+        <p class="gain">Gain: 300–400 ms off every turn. Trade-off: more replies starting before the student has finished (tracked as T4).</p>
+      </li>
+      <li class="rec"><span class="n">4</span>
+        <h3>Rebuild the supervisor on the browser WebRTC component <span class="pill p-crit">Blocker</span></h3>
+        <p>Turn the patient page's HTML/JS into a shared component that takes the prompt and short-lived key as inputs, and use it for both conversations. Today's design has three bugs (M2, M4, M5) and no audio input or output. Even fixed, Python can't reach the student's microphone through Streamlit. The browser route connects directly to OpenAI, and replaces <code>RealtimeClient</code>, <code>ConversationHandler</code> and <code>AudioManager</code>.</p>
+        <p class="gain">Gain: the supervisor works by voice, with the same turn latency as the patient page.</p>
+      </li>
+      <li class="rec"><span class="n">5</span>
+        <h3>Show the reply text as it is spoken, and fix the status indicator <span class="pill p-info">Perceived</span></h3>
+        <p>Add each <code>response.output_audio_transcript.delta</code> to the chat as it arrives, and switch the status on <code>input_audio_buffer.speech_stopped</code>. Users judge speed partly by how soon they see feedback.</p>
+        <p class="gain">Gain: text appears with the audio rather than after it; "Processing…" shows straight away.</p>
+      </li>
+      <li class="rec"><span class="n">6</span>
+        <h3>Record latency for every turn and store it with the transcript <span class="pill p-info">Enabler</span></h3>
+        <p>Add the browser timing code below and save the per-turn numbers in the same MongoDB document as the transcript. Then the team can compare settings on real student sessions, not just lab runs.</p>
+      </li>
+      <li class="rec"><span class="n">7</span>
+        <h3>Smaller items <span class="pill p-ok">Low</span></h3>
+        <p>Replace <code>whisper-1</code> with <code>gpt-live-transcribe</code> for the student-side transcript. It runs alongside the reply, so it affects how fast the text shows, not how fast the audio plays. Create one <code>MongoClient</code> for the whole app with <code>st.cache_resource</code>. Set the truncation <code>retention_ratio</code> to around 0.8 so long sessions keep reusing the prompt cache. Check whether a provider can serve realtime voice from a region nearer your users. Every turn spends roughly 200 ms crossing the distance to US servers, and this study did not verify any closer option.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Metrics to track</h2>
+    <p>The <code>config.yaml</code> thresholds (<code>max_latency_ms: 200</code>, <code>high_latency: 300</code>) are below what any cloud voice model can deliver end to end, so every turn would be flagged. Replace them with the targets below, which are this study's proposal.</p>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>ID</th><th>Metric</th><th>How it is measured</th><th>Proposed target</th></tr></thead>
+        <tbody>
+          <tr><td class="num">T1</td><td>Response latency per turn</td><td><code>silence_duration_ms</code> + (first audio sample heard − <code>speech_stopped</code> received). "First audio heard" comes from a WebAudio analyser on the incoming audio track.</td><td class="num">p50 ≤ 900 ms<br>p95 ≤ 1,500 ms</td></tr>
+          <tr><td class="num">T2</td><td>Time to ready</td><td>Start click → <code>session.created</code> on the data channel</td><td class="num">p50 ≤ 2.0 s</td></tr>
+          <tr><td class="num">T3</td><td>Network quality</td><td><code>getStats()</code>: round-trip time, jitter, average jitter-buffer delay</td><td class="num">RTT ≤ 250 ms<br>jitter buffer ≤ 80 ms</td></tr>
+          <tr><td class="num">T4</td><td>Student cut-off rate</td><td>Share of replies where the student starts talking again (<code>speech_started</code>) within 1.5 s of <code>response.created</code></td><td class="num">≤ 5 %</td></tr>
+          <tr><td class="num">T5</td><td>Text lag</td><td>First transcript delta − first audio heard</td><td class="num">≤ 300 ms</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Instrumentation sketch</h2>
+    <p>Drop-in browser code for the patient page once it uses the current API. It measures T1, T2 and T4 from data-channel events and when the reply audio starts playing.</p>
+<pre><code>const lat = { turns: [], setup: {} };
+let tStop = null, tResp = null, armed = false;
+lat.setup.click = performance.now();          // in the Start button handler
+
+// detect first audible sample of the reply
+function watchRemote(stream) {
+  const ctx = new AudioContext(), an = ctx.createAnalyser();
+  ctx.createMediaStreamSource(stream).connect(an);
+  const buf = new Float32Array(an.fftSize);
+  (function tick() {
+    an.getFloatTimeDomainData(buf);
+    const rms = Math.sqrt(buf.reduce((s, x) =&gt; s + x * x, 0) / buf.length);
+    if (armed &amp;&amp; rms &gt; 0.01) {
+      armed = false;
+      lat.turns.push({ vad_ms: VAD_MS, server_to_audio_ms: performance.now() - tStop,
+                       t1_ms: VAD_MS + performance.now() - tStop });
+    }
+    requestAnimationFrame(tick);
+  })();
+}
+// in handleMessage(e)
+switch (msg.type) {
+  case "session.created": lat.setup.ready = performance.now(); break;      // T2
+  case "input_audio_buffer.speech_stopped": tStop = performance.now(); armed = true; break;
+  case "response.created": tResp = performance.now(); break;
+  case "input_audio_buffer.speech_started":
+    if (tResp &amp;&amp; performance.now() - tResp &lt; 1500) lat.cutoffs = (lat.cutoffs || 0) + 1; // T4
+    break;
+}
+// on finish: attach lat (+ one getStats() snapshot) to transcriptData.latency</code></pre>
+    <p class="caption">T1 slightly undercounts because it leaves out the one-way upload time (~110 ms). For comparing settings that doesn't matter, since every setting is off by the same amount.</p>
+  </section>
+
+  <section>
+    <h2>How to compare settings</h2>
+    <ol>
+      <li>Record 20 typical student lines once, for example "When did the pain start?". Play them into the browser through a virtual audio cable so every run hears the same input.</li>
+      <li>Run three sessions per setting. Settings: model {<code>gpt-realtime-2.1</code>, <code>-2.1-mini</code>} × turn detection {server 500 ms, server 400 ms, semantic high}, which makes 6 settings and 360 turns.</li>
+      <li>For each setting, record T1 p50/p95, T4 and cost per session. Have a clinician blind-rate a sample of replies to check the faster model doesn't produce a worse patient.</li>
+      <li>Pick the fastest setting by T1 p50 where T4 ≤ 5 % and quality ratings don't drop. Then roll it out and keep T1 and T4 on a dashboard from the Mongo data.</li>
+    </ol>
+  </section>
+
+  <details>
+    <summary>Sources</summary>
+    <ul class="src">
+      <li>OpenAI deprecations (shutdown dates and replacements): <a href="https://developers.openai.com/api/docs/deprecations">developers.openai.com/api/docs/deprecations</a></li>
+      <li>OpenAI models list (current realtime and transcription models): <a href="https://developers.openai.com/api/docs/models">developers.openai.com/api/docs/models</a></li>
+      <li>OpenAI WebRTC guide (<code>/v1/realtime/calls</code>, <code>client_secrets</code>, WebRTC recommended over WebSockets): <a href="https://developers.openai.com/api/docs/guides/realtime-webrtc">developers.openai.com/api/docs/guides/realtime-webrtc</a></li>
+      <li>OpenAI VAD guide (<code>server_vad</code>, <code>semantic_vad</code> eagerness, <code>idle_timeout_ms</code>): <a href="https://developers.openai.com/api/docs/guides/realtime-vad">developers.openai.com/api/docs/guides/realtime-vad</a></li>
+      <li>OpenAI developer notes on the Realtime API (session shape, truncation and caching, context limits): <a href="https://developers.openai.com/blog/realtime-api">developers.openai.com/blog/realtime-api</a></li>
+      <li>webrtcHacks, analysis of OpenAI's WebRTC setup (US media endpoints; location is the author's inference): <a href="https://webrtchacks.com/how-openai-does-webrtc-in-the-new-gpt-realtime/">webrtchacks.com</a></li>
+      <li>Event renames, beta → GA (secondary source): <a href="https://dev.to/flarecanary/openai-realtime-beta-disappears-may-7-your-voice-agents-audio-handlers-will-stop-firing-with-no-1fn">dev.to/flarecanary</a></li>
+      <li>Third-party time-to-first-audio figures (300–500 ms; not from OpenAI): <a href="https://tech-insider.org/openai-vs-google-vs-qwen-voice-ai-apis-2026/">tech-insider.org</a>, <a href="https://forasoft.medium.com/openai-realtime-api-production-voice-agents-2026-9d4e861a6dcc">forasoft.medium.com</a></li>
+    </ul>
+  </details>
+</div>

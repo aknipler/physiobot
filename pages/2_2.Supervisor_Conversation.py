@@ -1,19 +1,14 @@
 import streamlit as st
-import asyncio
 import json
 from datetime import datetime, timedelta
-from typing import Dict, Any, List, Optional
-import time
-import numpy as np
+from typing import Dict, Any
 import logging
-from openai import OpenAI
 
 from Home import setup
-from utils.conversation_handler import ConversationHandler, ConversationState
-from utils.config_manager import ConfigManager, get_config_manager
-from utils.mongodb_realtime import log_audio_transcript, get_conversation_history
-from utils.audio_manager import AudioManager
+from utils.config_manager import get_config_manager
+from utils.mongodb_realtime import log_audio_transcript
 from utils.audio_analysis import AudioConversationAnalyzer, create_conversation_analysis_report
+from utils.voice_component import voice_session
 
 logger = logging.getLogger(__name__)
 
@@ -76,23 +71,6 @@ st.markdown("""
 }
 </style>
 """, unsafe_allow_html=True)
-
-MAXIMUM_RESPONSES = 50
-
-# Initialize components
-@st.cache_resource
-def initialize_components():
-    """Initialize conversation handler and configuration."""
-    config_manager = get_config_manager()
-    config = config_manager.config
-    
-    # Get OpenAI API key
-    api_key = st.secrets.get("OPENAI_API_KEY")
-    if not api_key:
-        st.error("OpenAI API key not found in secrets")
-        st.stop()
-    
-    return config, api_key
 
 def get_patient_conversation_analysis() -> Dict[str, Any]:
     """Analyze the patient conversation for supervisor feedback using advanced audio analysis."""
@@ -206,7 +184,7 @@ def create_enhanced_supervisor_prompt(patient_context: str, audio_analysis: Dict
     
     # Load the audio-specific supervisor prompt
     try:
-        with open('prompts/audio_supervisor_prompt.txt', 'r') as f:
+        with open('prompts/audio_supervisor_prompt.txt', 'r', encoding='utf-8') as f:
             base_prompt = f.read()
     except FileNotFoundError:
         # Fallback to session state supervisor prompt
@@ -403,314 +381,98 @@ def display_patient_conversation_summary():
     
     st.markdown('</div>', unsafe_allow_html=True)
 
-def display_audio_quality_metrics():
-    """Display audio quality metrics from the session."""
-    if "audio_quality_metrics" not in st.session_state:
-        return
-    
-    st.markdown('<div class="audio-analysis-card">', unsafe_allow_html=True)
-    st.markdown("### 📊 Audio Quality Analysis")
-    
-    metrics = st.session_state["audio_quality_metrics"]
-    
-    col1, col2 = st.columns(2)
-    with col1:
-        st.markdown("**Connection Quality**")
-        quality_score = metrics.get('connection_quality', 0) * 100
-        st.progress(quality_score / 100)
-        st.caption(f"{quality_score:.1f}% - {'Excellent' if quality_score > 80 else 'Good' if quality_score > 60 else 'Fair'}")
-        
-    with col2:
-        st.markdown("**Average Latency**")
-        latency = metrics.get('latency_ms', 0)
-        st.metric("Response Time", f"{latency:.0f}ms")
-        st.caption("Lower is better")
-    
-    st.markdown('</div>', unsafe_allow_html=True)
-
 # Main application
-def main():
-    st.markdown('<div class="supervisor-header">', unsafe_allow_html=True)
-    st.markdown("# 👨‍🏫 Supervisor Conversation")
-    st.markdown("### Audio-Enhanced Feedback Session")
-    st.markdown("Get detailed feedback on your patient conversation with voice interaction")
-    st.markdown('</div>', unsafe_allow_html=True)
+def save_supervisor_conversation(result: Dict[str, Any]) -> bool:
+    segments = result.get("segments", [])
+    if not segments:
+        st.warning("Nothing was said yet, so there is nothing to save.")
+        return False
+    supervisor_data = {
+        "audio_duration": result.get("duration_seconds", 0),
+        "transcript_segments": segments,
+        "conversation_metrics": {
+            "total_exchanges": sum(1 for s in segments if s["speaker"] == "user"),
+            "student_segments": sum(1 for s in segments if s["speaker"] == "user"),
+            "supervisor_segments": sum(1 for s in segments if s["speaker"] == "assistant"),
+        },
+        "latency": result.get("latency", {}),
+    }
+    if not log_audio_transcript(st.session_state["mongodb_uri"], "supervisor", supervisor_data):
+        st.error("❌ The supervisor session could not be saved to the database. Please tell your instructor.")
+        return False
+    st.session_state["s_conversation_finished"] = True
+    st.session_state["s_transcript_segments"] = segments
+    st.session_state["s_duration_seconds"] = result.get("duration_seconds", 0)
+    return True
 
-    # Check if user is authenticated
-    if "user_identifier" not in st.session_state or not st.session_state["user_identifier"]:
+
+def main():
+    st.markdown("# 👨‍🏫 Supervisor Conversation")
+    st.markdown("### Audio feedback session")
+
+    setup()
+
+    if not st.session_state.get("user_identifier"):
         st.error("❌ Please enter your identifier on the Home page first.")
         st.stop()
 
-    # Check if patient conversation is completed
     if not st.session_state.get("p_conversation_finished", False):
         st.error("❌ Please complete the Patient conversation first.")
         st.stop()
 
-    # Check if supervisor conversation is already finished
     if st.session_state.get("s_conversation_finished", False):
-        st.success("✅ Supervisor conversation completed! You have finished both conversations.")
+        show_completion()
         st.stop()
 
-    # Setup
-    client = setup()
-
-    # Get cached configuration
-    config_manager = get_config_manager()
-    config = config_manager.config
-
-    # Initialize supervisor conversation state
-    if "s_conversation_initialized" not in st.session_state:
-        st.session_state["s_conversation_initialized"] = False
-        st.session_state["s_conversation_handler"] = None
-        st.session_state["s_conversation_active"] = False
-        st.session_state["s_conversation_finished"] = False
-        st.session_state["s_chat_history"] = []
-        st.session_state["s_response_counter"] = 0
-        st.session_state["s_transcript_segments"] = []
-
-    # Display patient conversation summary
     display_patient_conversation_summary()
-    
-    # Display audio quality metrics if available
-    display_audio_quality_metrics()
 
-    # Main conversation interface
-    col1, col2 = st.columns([1, 2])
-    
+    # Build the supervisor's instructions once, so the session (and its client secret) stays stable across reruns.
+    if "s_prompt" not in st.session_state:
+        st.session_state["s_prompt"] = create_enhanced_supervisor_prompt(
+            format_patient_conversation_context(), get_patient_conversation_analysis()
+        )
+
+    st.markdown("### 💬 Talk with your supervisor")
+    st.caption(
+        "Click **Start conversation** and ask about your performance. The supervisor opens with feedback. "
+        "You can also type. Click **Finish & save** when you are done; this can't be undone."
+    )
+    finished = voice_session(
+        key="supervisor_voice",
+        config=get_config_manager().config,
+        instructions=st.session_state["s_prompt"],
+        labels={"user": "🎓 You", "assistant": "👨‍🏫 Supervisor"},
+        greet_first=True,
+    )
+    if finished and save_supervisor_conversation(finished):
+        st.rerun()
+
+
+def show_completion():
+    st.markdown("## 🎉 Supervisor Session Complete!")
+    segments = st.session_state.get("s_transcript_segments", [])
+    col1, col2 = st.columns(2)
     with col1:
-        st.markdown("### 🎙️ Audio Controls")
-        
-        # Initialize conversation handler
-        if not st.session_state["s_conversation_initialized"]:
-            if st.button("🎙️ Start Supervisor Audio Session", type="primary", use_container_width=True):
-                try:
-                    # Get patient conversation context and analysis
-                    patient_context = format_patient_conversation_context()
-                    audio_analysis = get_patient_conversation_analysis()
-                    
-                    # Create enhanced supervisor prompt
-                    enhanced_prompt = create_enhanced_supervisor_prompt(patient_context, audio_analysis)
-                    
-                    # Initialize conversation handler
-                    conversation_handler = ConversationHandler(config, client)
-                    st.session_state["s_conversation_handler"] = conversation_handler
-                    
-                    # Start conversation with enhanced prompt
-                    async def start_supervisor_conversation():
-                        success = await conversation_handler.start_conversation(enhanced_prompt)
-                        if success:
-                            st.session_state["s_conversation_initialized"] = True
-                            st.session_state["s_conversation_active"] = True
-                            st.success("✅ Connected to supervisor!")
-                            st.rerun()
-                        else:
-                            st.error("❌ Failed to connect to supervisor")
-                    
-                    # Run async function
-                    asyncio.run(start_supervisor_conversation())
-                    
-                except Exception as e:
-                    st.error(f"❌ Error starting supervisor conversation: {str(e)}")
-        
-        else:
-            # Conversation is initialized
-            conversation_handler = st.session_state["s_conversation_handler"]
-            
-            if conversation_handler and not st.session_state["s_conversation_finished"]:
-                # Display conversation status
-                status = conversation_handler.get_conversation_status()
-                current_state = status.get('state', 'unknown')
-                
-                # State-specific controls
-                if current_state == "waiting_for_user":
-                    if st.button("🔴 Start Recording", type="primary", use_container_width=True):
-                        async def start_recording():
-                            success = await conversation_handler.start_recording()
-                            if success:
-                                st.rerun()
-                        asyncio.run(start_recording())
-                
-                elif current_state == "user_speaking":
-                    if st.button("⏹️ Stop Recording", type="secondary", use_container_width=True):
-                        async def stop_recording():
-                            success = await conversation_handler.stop_recording()
-                            if success:
-                                st.rerun()
-                        asyncio.run(stop_recording())
-                
-                # Current status display
-                st.markdown("### 📊 Session Status")
-                
-                # Status indicator
-                status_colors = {
-                    "waiting_for_user": "🟢 Ready for input",
-                    "user_speaking": "🔴 Recording...",
-                    "processing": "🟡 Processing...",
-                    "ai_responding": "🔵 Supervisor responding...",
-                    "completed": "✅ Session complete"
-                }
-                st.info(status_colors.get(current_state, f"Status: {current_state}"))
-                
-                # Session metrics
-                duration = status.get('duration_seconds', 0)
-                st.metric("Duration", f"{duration // 60:.0f}:{duration % 60:02.0f}")
-                st.metric("Exchanges", status.get('response_count', 0))
-                
-                # Progress bars
-                if status.get('max_responses', 50) > 0:
-                    progress = min(status.get('response_count', 0) / status.get('max_responses', 50), 1.0)
-                    st.progress(progress)
-                    st.caption(f"{status.get('response_count', 0)}/{status.get('max_responses', 50)} responses")
-                
-                # Audio quality indicators
-                audio_quality = status.get('audio_quality', {})
-                if audio_quality:
-                    st.markdown("**Audio Quality**")
-                    signal_level = audio_quality.get('signal_level', 0)
-                    st.progress(min(signal_level * 5, 1.0))  # Normalize signal level
-                    
-                    connection_quality = audio_quality.get('connection_quality', 0)
-                    if connection_quality > 0:
-                        st.caption(f"Connection: {connection_quality*100:.0f}%")
-                
-                # Finish conversation button
-                st.markdown("---")
-                if st.button("🏁 Finish Supervisor Session", type="secondary", use_container_width=True):
-                    async def end_conversation():
-                        summary = await conversation_handler.end_conversation()
-                        
-                        # Log supervisor conversation
-                        supervisor_data = {
-                            "audio_duration": summary.get('duration_seconds', 0),
-                            "transcript_segments": conversation_handler.get_transcript(),
-                            "conversation_metrics": {
-                                "supervisor_speaking_time": 0,  # Would be calculated from actual audio
-                                "student_speaking_time": 0,
-                                "average_response_time": 0,
-                                "total_exchanges": summary.get('response_count', 0)
-                            }
-                        }
-                        
-                        # Save to database
-                        session_id = log_audio_transcript(
-                            st.session_state["mongodb_uri"],
-                            "supervisor",
-                            supervisor_data
-                        )
-                        
-                        st.session_state["s_conversation_finished"] = True
-                        st.session_state["s_conversation_active"] = False
-                        st.success("✅ Supervisor session completed and saved!")
-                        st.rerun()
-                    
-                    asyncio.run(end_conversation())
-    
+        st.metric("Total Duration", f"{st.session_state.get('s_duration_seconds', 0) // 60:.0f} minutes")
     with col2:
-        st.markdown("### 💬 Live Conversation")
-        
-        # Display conversation transcript
-        if st.session_state["s_conversation_handler"]:
-            transcript = st.session_state["s_conversation_handler"].get_transcript()
-            
-            if transcript:
-                # Create scrollable transcript area
-                transcript_container = st.container()
-                with transcript_container:
-                    for segment in transcript:
-                        timestamp = segment.get('timestamp', datetime.now())
-                        speaker = segment.get('speaker', 'unknown')
-                        text = segment.get('text', '')
-                        
-                        if speaker == "user":
-                            st.markdown(f"**🎓 Student** _{timestamp.strftime('%H:%M:%S')}_")
-                            st.markdown(f"{text}")
-                        elif speaker == "assistant":
-                            st.markdown(f"**👨‍🏫 Supervisor** _{timestamp.strftime('%H:%M:%S')}_")
-                            st.markdown(f"{text}")
-                        
-                        st.markdown("---")
-            else:
-                st.info("💭 Start the audio session to begin receiving feedback from your supervisor...")
-                
-                # Show example feedback topics
-                st.markdown("### 📝 Feedback Topics You'll Receive:")
-                feedback_topics = [
-                    "Communication techniques and questioning skills",
-                    "Assessment coverage (WOCCSNOR domains)",
-                    "Professional tone and empathy",
-                    "Active listening demonstration",
-                    "Conversation flow and timing",
-                    "Areas for improvement and study tips"
-                ]
-                
-                for topic in feedback_topics:
-                    st.markdown(f"• {topic}")
-        
-        # Text input fallback
-        if st.session_state.get("s_conversation_initialized") and not st.session_state.get("s_conversation_finished"):
-            st.markdown("---")
-            st.markdown("### ⌨️ Text Input (Fallback)")
-            
-            text_input = st.text_area(
-                "Type your response if audio is not working:",
-                placeholder="Ask questions about your performance or request specific feedback...",
-                height=100
-            )
-            
-            if st.button("Send Text Message", disabled=not text_input):
-                if text_input and st.session_state["s_conversation_handler"]:
-                    async def send_text():
-                        success = await st.session_state["s_conversation_handler"].send_text_message(text_input)
-                        if success:
-                            st.rerun()
-                    
-                    asyncio.run(send_text())
+        st.metric("Feedback Exchanges", sum(1 for s in segments if s["speaker"] == "user"))
 
-    # Conversation completion summary
-    if st.session_state.get("s_conversation_finished"):
-        st.markdown("---")
-        st.markdown('<div class="feedback-section">', unsafe_allow_html=True)
-        st.markdown("## 🎉 Supervisor Session Complete!")
-        
-        # Display session summary
-        if st.session_state["s_conversation_handler"]:
-            final_status = st.session_state["s_conversation_handler"].get_conversation_status()
-            
-            col1, col2, col3 = st.columns(3)
-            with col1:
-                st.metric("Total Duration", f"{final_status.get('duration_seconds', 0)//60:.0f} minutes")
-            with col2:
-                st.metric("Feedback Exchanges", final_status.get('response_count', 0))
-            with col3:
-                st.metric("Session Quality", "Complete ✅")
-        
-        # Final transcript download
-        if st.button("📥 Download Complete Session", use_container_width=True):
-            # Prepare download data
-            session_data = {
-                "patient_conversation": st.session_state.get("p_chat_history", []),
-                "supervisor_feedback": st.session_state["s_conversation_handler"].get_transcript() if st.session_state["s_conversation_handler"] else [],
-                "analysis": get_patient_conversation_analysis(),
-                "timestamp": datetime.now().isoformat()
-            }
-            
-            st.download_button(
-                label="💾 Download Session Data (JSON)",
-                data=json.dumps(session_data, indent=2, default=str),
-                file_name=f"physiobot_session_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json",
-                mime="application/json"
-            )
-        
-        st.markdown('</div>', unsafe_allow_html=True)
-        
-        # Navigation prompt
-        st.success("🎓 **Well done!** You have completed both the patient conversation and supervisor feedback session.")
-        st.info("💡 **Next Steps:** Review the feedback you received and consider practicing the suggested improvements in future sessions.")
+    session_data = {
+        "patient_conversation": st.session_state.get("p_chat_history", []),
+        "supervisor_feedback": segments,
+        "analysis": get_patient_conversation_analysis(),
+        "timestamp": datetime.now().isoformat(),
+    }
+    st.download_button(
+        label="💾 Download Session Data (JSON)",
+        data=json.dumps(session_data, indent=2, default=str),
+        file_name=f"physiobot_session_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json",
+        mime="application/json",
+        use_container_width=True,
+    )
+    st.success("🎓 **Well done!** You have completed both the patient conversation and supervisor feedback session.")
+    st.info("💡 **Next Steps:** Review the feedback you received and consider practicing the suggested improvements in future sessions.")
+
 
 if __name__ == "__main__":
     main()
-
-
-
-
-
