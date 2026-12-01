@@ -5,23 +5,26 @@ from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 import streamlit as st
 import logging
-from utils.config_manager import ConfigManager
 
 logger = logging.getLogger(__name__)
-
-# Cache the config manager instance
-_config_manager = None
 
 def get_mongo_client(connection_string):
     """Get MongoDB client for realtime database."""
     return MongoClient(connection_string, server_api=ServerApi('1'))
 
 def get_database_name():
-    """Get the database name from configuration."""
-    global _config_manager
-    if _config_manager is None:
-        _config_manager = ConfigManager()
-    return _config_manager.get_setting('database_settings.database_name', '2027-physiobot')
+    """Get the target database name from Streamlit secrets."""
+    name = st.secrets.get("MONGODB_DATABASE_NAME")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Set MONGODB_DATABASE_NAME in Streamlit secrets")
+    return name
+
+def get_legacy_database_name():
+    """Get the source database name for migration from Streamlit secrets."""
+    name = st.secrets.get("MONGODB_LEGACY_DATABASE_NAME")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Set MONGODB_LEGACY_DATABASE_NAME in Streamlit secrets")
+    return name
 
 def check_identifier(connection_string: str, identifier: str, cohort_id: Optional[str] = None) -> bool:
     """
@@ -35,8 +38,8 @@ def check_identifier(connection_string: str, identifier: str, cohort_id: Optiona
     Returns:
         True if identifier is valid, False otherwise
     """
-    client = get_mongo_client(connection_string)
     db_name = get_database_name()
+    client = get_mongo_client(connection_string)
     db = client[db_name]
     
     try:
@@ -64,8 +67,8 @@ def get_student_cohort(connection_string: str, identifier: str) -> Optional[str]
     Returns:
         Cohort ID if found, None otherwise
     """
-    client = get_mongo_client(connection_string)
     db_name = get_database_name()
+    client = get_mongo_client(connection_string)
     db = client[db_name]
     
     try:
@@ -92,8 +95,8 @@ def log_audio_transcript(connection_string: str, conversation_type: str, transcr
     Returns:
         Document ID if successful, None otherwise
     """
-    client = get_mongo_client(connection_string)
     db_name = get_database_name()
+    client = get_mongo_client(connection_string)
     db = client[db_name]
     collection = db.audio_transcripts
 
@@ -147,8 +150,8 @@ def get_conversation_history(connection_string: str, identifier: str, cohort_id:
     Returns:
         List of conversation documents
     """
-    client = get_mongo_client(connection_string)
     db_name = get_database_name()
+    client = get_mongo_client(connection_string)
     db = client[db_name]
     
     try:
@@ -180,8 +183,8 @@ def update_session_metadata(connection_string: str, session_id: str, metadata: D
     Returns:
         True if successful, False otherwise
     """
-    client = get_mongo_client(connection_string)
     db_name = get_database_name()
+    client = get_mongo_client(connection_string)
     db = client[db_name]
     
     try:
@@ -207,8 +210,8 @@ def get_cohort_statistics(connection_string: str, cohort_id: str) -> Dict[str, A
     Returns:
         Dictionary containing cohort statistics
     """
-    client = get_mongo_client(connection_string)
     db_name = get_database_name()
+    client = get_mongo_client(connection_string)
     db = client[db_name]
     
     try:
@@ -257,20 +260,22 @@ def get_cohort_statistics(connection_string: str, cohort_id: str) -> Dict[str, A
     finally:
         client.close()
 
-def migrate_legacy_data(connection_string: str, legacy_db_name: str = "physiobot") -> bool:
+def migrate_legacy_data(connection_string: str) -> bool:
     """
-    Migrate data from legacy physiobot database to realtime database.
+    Migrate data from the configured legacy database to the realtime database.
     
     Args:
         connection_string: MongoDB connection string
-        legacy_db_name: Name of the legacy database
         
     Returns:
         True if successful, False otherwise
     """
+    legacy_db_name = get_legacy_database_name()
+    new_db_name = get_database_name()
+    if legacy_db_name == new_db_name:
+        raise ValueError("Legacy and target MongoDB databases must be different")
     client = get_mongo_client(connection_string)
     legacy_db = client[legacy_db_name]
-    new_db_name = get_database_name()
     new_db = client[new_db_name]
     
     try:

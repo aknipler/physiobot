@@ -120,19 +120,14 @@ def main():
                        help='Output CSV file path (default: test_login_codes.csv)')
     parser.add_argument('--load-mongodb', action='store_true',
                        help='Load codes into MongoDB after generation')
-    parser.add_argument('--mongodb-uri', 
-                       help='MongoDB connection string (overrides secrets.toml)')
-    
     args = parser.parse_args()
     
     
-    # Get MongoDB connection string
-    mongodb_uri = args.mongodb_uri or st.secrets.get("MONGODB_CONNECTION_STRING")
-    
+    # Only access secrets when a database connection is requested.
+    mongodb_uri = st.secrets.get("MONGODB_CONNECTION_STRING") if args.load_mongodb else None
+
     if args.load_mongodb and not mongodb_uri:
-        logging.error("MongoDB connection string required when --load-mongodb is used")
-        logging.error("Set MONGODB_CONNECTION_STRING in .streamlit/secrets.toml or use --mongodb-uri")
-        return
+        parser.error("Set MONGODB_CONNECTION_STRING in .streamlit/secrets.toml when using --load-mongodb")
     
     # Generate test codes
     df = create_test_codes(args.num_codes, args.output_file)

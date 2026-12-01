@@ -1,7 +1,7 @@
 from typing import Dict, Any, Optional
 import logging
 from datetime import datetime, timezone
-from utils.mongodb_realtime import get_mongo_client
+from utils.mongodb_realtime import get_database_name, get_mongo_client
 from utils.config_manager import ConfigManager
 
 logger = logging.getLogger(__name__)
@@ -24,7 +24,7 @@ class CohortConfigManager:
         if _config_manager is None:
             _config_manager = ConfigManager()
         self.config_manager = _config_manager
-        self.database_name = self.config_manager.get_setting('database_settings.database_name', '2027-physiobot')
+        self.database_name = get_database_name()
     
     def get_cohort_config(self, cohort_id: str) -> Dict[str, Any]:
         """

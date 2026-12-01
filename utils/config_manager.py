@@ -94,10 +94,6 @@ class ConfigManager:
         """Get audio configuration settings."""
         return self.config.get('audio_settings', {})
     
-    def get_database_settings(self) -> Dict[str, Any]:
-        """Get database configuration settings."""
-        return self.config.get('database_settings', {})
-    
     def get_openai_realtime_settings(self) -> Dict[str, Any]:
         """Get OpenAI Realtime API configuration settings."""
         return self.config.get('openai_realtime', {})
@@ -191,7 +187,6 @@ class ConfigManager:
         """Get default configuration if config file is not available."""
         return {
             'audio_settings': {'voice_type': 'marin', 'speech_speed': 1.0},
-            'database_settings': {'database_name': '2027-physiobot'},
             'openai_realtime': {
                 'model': 'gpt-realtime-2.1',
                 'reasoning_effort': 'minimal',

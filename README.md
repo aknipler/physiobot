@@ -25,8 +25,13 @@ You need Python 3.12+, [uv](https://docs.astral.sh/uv/), a MongoDB database (Atl
    ```toml
    OPENAI_API_KEY = "sk-..."
    MONGODB_CONNECTION_STRING = "mongodb+srv://..."
+   MONGODB_DATABASE_NAME = "your-existing-database-name"
    ADMIN_ACCESS_KEY = "choose-a-long-random-string"
    ```
+   Use your existing database name for `MONGODB_DATABASE_NAME` (the previous
+   default was `2027-physiobot`). For the optional
+   legacy migration, also set `MONGODB_LEGACY_DATABASE_NAME` to the source
+   database name; it must differ from the target.
 3. Run the app from the project root:
    ```bash
    uv run streamlit run Home.py
@@ -37,11 +42,11 @@ You need Python 3.12+, [uv](https://docs.astral.sh/uv/), a MongoDB database (Atl
 
 ## Configuration
 
-`config.yaml` holds the voice, the database name and the Realtime session settings. The **Admin Configuration** page (protected by `ADMIN_ACCESS_KEY`) edits the voice, speed, model, reasoning effort and end-of-turn silence. Changes apply to conversations started after saving.
+`config.yaml` holds the voice and Realtime session settings. The **Admin Configuration** page (protected by `ADMIN_ACCESS_KEY`) edits the voice, speed, model, reasoning effort and end-of-turn silence. Changes apply to conversations started after saving.
 
 The end-of-turn silence (`silence_duration_ms`) adds directly to every reply's wait. Lower is faster, but students get cut off more often. `docs/latency-study.html` explains the trade-offs and how to measure them.
 
-All data lives in the database named by `database_settings.database_name` (default `2027-physiobot`), in these collections: `valid_identifiers`, `cohorts`, `audio_transcripts`.
+All data lives in the database named by the `MONGODB_DATABASE_NAME` secret, in these collections: `valid_identifiers`, `cohorts`, `audio_transcripts`.
 
 ## Managing students
 
@@ -53,7 +58,7 @@ Run scripts from the project root so they find `.streamlit/secrets.toml`.
 | Load identifiers from a CSV with an `identifier` column | `uv run python scripts/load_identifiers.py` |
 | Create test login codes (add `--load-mongodb` to load them) | `uv run python scripts/create_test_login_codes.py --num-codes 5` |
 | Load, export, summarise or transfer a cohort's students | `uv run python scripts/bulk_student_management.py load --csv students.csv --cohort PHYSIO2027_SEM1` |
-| One-off: copy data from the original `physiobot` database | `uv run python scripts/migrate_to_realtime.py` |
+| One-off: copy data from the configured legacy database | `uv run python scripts/migrate_to_realtime.py` |
 
 `generate_and_load_identifiers.py` writes a CSV mapping students to identifiers. Keep it secure: it is the only link between a transcript and a real student, and MongoDB stores identifiers only.
 
@@ -89,7 +94,7 @@ uv run python -m unittest discover tests
 
 ## Troubleshooting
 
-- **"Invalid identifier":** check that the identifier is in `valid_identifiers` in the database named in `config.yaml`, and isn't marked `is_active: false`.
+- **"Invalid identifier":** check that the identifier is in `valid_identifiers` in the database named by `MONGODB_DATABASE_NAME`, and isn't marked `is_active: false`.
 - **"Voice sessions are unavailable":** the server couldn't create an OpenAI session. The server log has OpenAI's reason, which is usually a bad API key, no Realtime access, or a setting the model rejects.
 - **Conversation not saved:** the student must click **Finish & save** twice (the second click confirms).
 - Student-facing audio help is on the **Audio Help** page.

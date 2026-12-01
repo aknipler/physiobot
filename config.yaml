@@ -3,10 +3,6 @@ audio_settings:
   voice_type: "marin"  # alloy, ash, ballad, coral, echo, sage, shimmer, verse, marin, cedar
   speech_speed: 1.0    # 0.25 - 1.5
 
-# MongoDB database for identifiers, cohorts and transcripts (used by the app and scripts/).
-database_settings:
-  database_name: "2027-physiobot"
-
 # OpenAI Realtime API session (GA interface). Built into each short-lived client secret
 # by utils/voice_component.py. Model, reasoning effort and silence are editable on the Admin page.
 openai_realtime:

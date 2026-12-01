@@ -23,9 +23,6 @@ class TestConfig(unittest.TestCase):
         self.assertIn(audio["voice_type"], REALTIME_VOICES)
         self.assertTrue(SPEECH_SPEED_MIN <= audio["speech_speed"] <= SPEECH_SPEED_MAX)
 
-    def test_database_name_configured(self):
-        self.assertEqual(self.config_manager.get_setting("database_settings.database_name"), "2027-physiobot")
-
     def test_invalid_voice_is_reported(self):
         original = self.config["audio_settings"]["voice_type"]
         try:

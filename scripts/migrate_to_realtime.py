@@ -1,6 +1,6 @@
 """
 Database migration script for PhysioBot system.
-Migrates from the legacy physiobot database to the new realtime structure.
+Migrates from the configured legacy database to the new realtime structure.
 """
 
 import os
@@ -13,7 +13,9 @@ import streamlit as st
 # Add the parent directory to sys.path to import utils
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils.mongodb_realtime import get_mongo_client, migrate_legacy_data
+from utils.mongodb_realtime import (
+    get_database_name, get_legacy_database_name, get_mongo_client, migrate_legacy_data,
+)
 from utils.config_manager import ConfigManager
 from utils.cohort_config_manager import CohortConfigManager
 
@@ -35,8 +37,7 @@ def create_database_indexes(connection_string: str) -> bool:
         True if successful, False otherwise
     """
     try:
-        config_manager = ConfigManager()
-        db_name = config_manager.get_setting('database_settings.database_name', '2027-physiobot')
+        db_name = get_database_name()
         
         client = get_mongo_client(connection_string)
         db = client[db_name]
@@ -116,8 +117,7 @@ def validate_database_schema(connection_string: str) -> bool:
         True if schema is valid, False otherwise
     """
     try:
-        config_manager = ConfigManager()
-        db_name = config_manager.get_setting('database_settings.database_name', '2027-physiobot')
+        db_name = get_database_name()
         
         client = get_mongo_client(connection_string)
         db = client[db_name]
@@ -160,7 +160,7 @@ def backup_legacy_database(connection_string: str, backup_prefix: str = "backup"
     """
     try:
         client = get_mongo_client(connection_string)
-        legacy_db = client.physiobot
+        legacy_db = client[get_legacy_database_name()]
         
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         
@@ -206,6 +206,10 @@ def main():
         return False
     
     try:
+        db_name = get_database_name()
+        if get_legacy_database_name() == db_name:
+            raise ValueError("Legacy and target MongoDB databases must be different")
+
         # Step 1: Create backup of legacy data
         logger.info("Step 1: Creating backup of legacy data...")
         if not backup_legacy_database(connection_string):
@@ -237,7 +241,7 @@ def main():
             return False
         
         logger.info("Migration completed successfully!")
-        logger.info(f"Database: {config_manager.get_setting('database_settings.database_name')}")
+        logger.info(f"Database: {db_name}")
         logger.info("Next steps:")
         logger.info("1. Test the configuration with: python -c 'from utils.config_manager import ConfigManager; cm = ConfigManager(); print(cm.validate_config())'")
         logger.info("2. Verify database connectivity")
