@@ -1,6 +1,6 @@
 # Voice used by the patient and the supervisor. Editable on the Admin page.
 audio_settings:
-  voice_type: "marin"  # alloy, ash, ballad, coral, echo, sage, shimmer, verse, marin, cedar
+  voice_type: "echo"  # alloy, ash, ballad, coral, echo, sage, shimmer, verse, marin, cedar
   speech_speed: 1.0    # 0.25 - 1.5
 
 # OpenAI Realtime API session (GA interface). Built into each short-lived client secret
@@ -14,5 +14,5 @@ openai_realtime:
   turn_detection:
     type: "server_vad"             # or "semantic_vad" with eagerness: low | medium | high | auto
     threshold: 0.5
-    prefix_padding_ms: 300
-    silence_duration_ms: 500       # silence before the student's turn ends; adds directly to every reply's latency
+    prefix_padding_ms: 250
+    silence_duration_ms: 400       # silence before the student's turn ends; adds directly to every reply's latency
