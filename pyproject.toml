@@ -1,7 +1,7 @@
 [project]
-name = "physiobot"
+name = "decmisbot"
 version = "0.1.0"
-description = "Voice-based patient and supervisor role-play for physiotherapy students"
+description = "Voice-based role-play for maths students"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
